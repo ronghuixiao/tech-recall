@@ -1,0 +1,37 @@
+{
+  "status": "pending",
+  "starred": false,
+  "meta": {
+    "id": "redis-042",
+    "number": 42,
+    "chapter": "Redis 运维",
+    "title": "Redis发生阻塞了怎么解决？",
+    "type": "",
+    "method": "",
+    "source": "《面渣逆袭 Redis 篇 V2.0》第 168 页",
+    "mnemonic": ""
+  },
+  "understanding": {
+    "method": "",
+    "sections": []
+  },
+  "framework": {
+    "overall": "",
+    "diagrams": [],
+    "training": "",
+    "explanation": [],
+    "general": ""
+  },
+  "keywords": [],
+  "memory": {
+    "framework": "",
+    "items": [],
+    "followups": [],
+    "mnemonic": "",
+    "related": ""
+  },
+  "recall": {
+    "prompt": "",
+    "checks": []
+  }
+}

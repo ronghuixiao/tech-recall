@@ -1,23 +1,12 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
-import { questions as basicQuestions } from '../data/questions.js'
-import { detailedAnswers as basicAnswers } from '../data/detailedAnswers.js'
+import { questions, detailedAnswers, frameworks, memories, chapterPlan } from '../data/index.js'
 import RichAnswer from './RichAnswer.vue'
-import { memories } from '../data/memories.js'
-import { frameworks as basicFrameworks } from '../data/frameworks.js'
-import { persistenceQuestions, persistenceAnswers, persistenceFrameworks } from '../data/persistence.js'
 import AnswerFramework from './AnswerFramework.vue'
 import KnowledgeTree from './KnowledgeTree.vue'
 import InteractiveDemo from './InteractiveDemo.vue'
 
-const questions = [...basicQuestions, ...persistenceQuestions]
-const detailedAnswers = {...basicAnswers, ...persistenceAnswers}
-const frameworks = {...basicFrameworks, ...persistenceFrameworks}
-const chapterPlan = [
-  {name:'基础知识',total:9},{name:'持久化',total:5},{name:'高可用',total:14},
-  {name:'缓存设计',total:9},{name:'Redis 运维',total:5},{name:'Redis 应用',total:6},
-  {name:'底层结构',total:6},{name:'补充',total:3}
-]
+const availableQuestions = questions.filter(q=>q.ready)
 const totalPlanned = chapterPlan.reduce((n,c)=>n+c.total,0)
 const collapsed = ref({})
 const stages = [{id:1,name:'理解',label:'阅读完整答案'},{id:2,name:'框架',label:'提取回答框架'},{id:3,name:'关键词',label:'压缩成关键词'},{id:4,name:'记忆',label:'最终记忆内容'},{id:5,name:'闭卷',label:'独立回答'}]
@@ -29,15 +18,14 @@ const rich = computed(()=>detailedAnswers[q.value.number])
 const memory = computed(()=>memories[q.value.number])
 const current = computed(()=>saved.value[q.value.id] || {draft:'',status:'',checks:[]})
 const entries = computed(()=>questions.filter(x=>[x.title,x.type,x.number,...x.branches.flatMap(b=>[b.label,...b.keywords])].join(' ').toLowerCase().includes(search.value.trim().toLowerCase())))
-const chapters = computed(()=>chapterPlan.map(c=>({...c,items:entries.value.filter(x=>x.chapter===c.name),loaded:questions.filter(x=>x.chapter===c.name).length})).filter(c=>c.items.length>0))
-const futureChapters = computed(()=>chapterPlan.filter(c=>!questions.some(x=>x.chapter===c.name)))
+const chapters = computed(()=>chapterPlan.map(c=>({...c,items:entries.value.filter(x=>c.numbers.includes(x.number)),loaded:availableQuestions.filter(x=>c.numbers.includes(x.number)).length})).filter(c=>c.items.length>0))
 const statuses = {mastered:'已掌握',review:'待复习',learning:'学习中'}
-const mastered = computed(()=>questions.filter(x=>saved.value[x.id]?.status==='mastered').length)
-const reviewed = computed(()=>questions.filter(x=>saved.value[x.id]?.status==='review').length)
+const mastered = computed(()=>availableQuestions.filter(x=>saved.value[x.id]?.status==='mastered').length)
+const reviewed = computed(()=>availableQuestions.filter(x=>saved.value[x.id]?.status==='review').length)
 const draft = computed({get:()=>current.value.draft||'',set:v=>update({draft:v})})
 function update(part){ saved.value={...saved.value,[q.value.id]:{...current.value,...part}} }
-function choose(i){ if(i<0||i>=questions.length)return; index.value=i; collapsed.value={...collapsed.value,[questions[i].chapter]:false}; stage.value=1;reveal.value=false;drawer.value=false; if(hydrated.value)window.scrollTo({top:0,behavior:'instant'}) }
-function selectStage(id){stage.value=id;reveal.value=false;if(id===1&&!current.value.status)update({status:'learning'})}
+function choose(i){ if(i<0||i>=questions.length)return; index.value=i; collapsed.value={...collapsed.value,[chapterPlan.find(c=>c.numbers.includes(questions[i].number)).name]:false}; stage.value=1;reveal.value=false;drawer.value=false; if(hydrated.value)window.scrollTo({top:0,behavior:'instant'}) }
+function selectStage(id){if(!q.value.ready)return;stage.value=id;reveal.value=false;if(id===1&&!current.value.status)update({status:'learning'})}
 function setCheck(i,checked){const s=new Set(current.value.checks||[]);checked?s.add(i):s.delete(i);update({checks:[...s]})}
 function setStatus(status){update({status});}
 function load(){
@@ -61,29 +49,29 @@ function gotoStage(delta){const next=stage.value+delta;if(next>=1&&next<=5)selec
   </header>
   <div class="layout">
     <aside :class="['sidebar',{open:drawer}]">
-      <div class="sidebar-intro"><div class="side-label">学习模块</div><div class="module-active"><span class="module-icon" aria-hidden="true">R</span><div><strong>Redis</strong><small>缓存与高性能存储</small></div><span class="module-count">{{questions.length}} / {{totalPlanned}}</span></div>
+      <div class="sidebar-intro"><div class="side-label">学习模块</div><div class="module-active"><span class="module-icon" aria-hidden="true">R</span><div><strong>Redis</strong><small>缓存与高性能存储</small></div><span class="module-count">{{availableQuestions.length}} / {{totalPlanned}}</span></div>
       <div class="module-upcoming"><span>其他模块</span><span>待添加</span></div></div>
-      <div class="progress-panel"><div class="progress-title"><strong>Redis 学习进度</strong><span>{{mastered}} / {{questions.length}}</span></div><div class="progress-track"><div :style="{width:(mastered/questions.length*100)+'%'}"></div></div><div class="progress-meta"><span><i class="dot mastered"></i>掌握 {{mastered}}</span><span><i class="dot review"></i>待复习 {{reviewed}}</span></div></div>
+      <div class="progress-panel"><div class="progress-title"><strong>Redis 学习进度</strong><span>{{mastered}} / {{availableQuestions.length}}</span></div><div class="progress-track"><div :style="{width:(availableQuestions.length ? mastered/availableQuestions.length*100 : 0)+'%'}"></div></div><div class="progress-meta"><span><i class="dot mastered"></i>掌握 {{mastered}}</span><span><i class="dot review"></i>待复习 {{reviewed}}</span></div></div>
       <label class="search-box"><span aria-hidden="true">⌕</span><input v-model="search" placeholder="搜索问题或关键词" aria-label="搜索题目" /></label>
       <nav aria-label="Redis 章节与题目" class="question-nav chapter-navigation">
         <section v-for="chapter in chapters" :key="chapter.name" class="chapter-group">
           <button class="section-label chapter-toggle" :aria-expanded="!!search.trim() || !collapsed[chapter.name]" @click="collapsed={...collapsed,[chapter.name]:!collapsed[chapter.name]}"><span><span class="chapter-chevron" aria-hidden="true">{{search.trim() || !collapsed[chapter.name]?'⌄':'›'}}</span> {{chapter.name}}</span><span>{{chapter.loaded}} / {{chapter.total}}</span></button>
           <div v-if="search.trim() || !collapsed[chapter.name]" class="question-nav chapter-items">
-            <button v-for="item in chapter.items" :key="item.id" :class="['question-link',{selected:item.id===q.id}]" :aria-current="item.id===q.id?'page':undefined" @click="choose(questions.findIndex(x=>x.id===item.id))"><span class="question-num">{{String(item.number).padStart(2,'0')}}</span><span class="nav-title">{{item.title}}</span><span v-if="saved[item.id]?.status==='mastered'" class="status-check" title="已掌握">✓</span><span v-else-if="saved[item.id]?.status==='review'" class="status-review" title="待复习">•</span></button>
+            <button v-for="item in chapter.items" :key="item.id" :class="['question-link',{selected:item.id===q.id}]" :aria-current="item.id===q.id?'page':undefined" @click="choose(questions.findIndex(x=>x.id===item.id))"><span class="question-num">{{String(item.number).padStart(2,'0')}}</span><span class="nav-title"><span v-if="item.starred" class="manual-star" role="img" aria-label="手册标星题" title="手册标星题">★</span>{{item.title}}</span><span v-if="!item.ready" class="pending-badge">待更新</span><span v-else-if="saved[item.id]?.status==='mastered'" class="status-check" title="已掌握">✓</span><span v-else-if="saved[item.id]?.status==='review'" class="status-review" title="待复习">•</span></button>
           </div>
         </section>
         <p v-if="entries.length===0" class="empty">未匹配到题目</p>
       </nav>
-      <div v-if="!search.trim() && futureChapters.length" class="chapter-future"><span>{{futureChapters.map(c=>c.name).join(' · ')}}</span><small>后续章节尚未收录</small></div>
       <div class="side-foot">学习记录仅保存在自己的当前浏览器</div>
     </aside>
     <main class="main-panel">
       <div class="breadcrumb"><span>Redis</span><span class="slash">/</span><span>{{q.chapter}}</span><span class="slash">/</span><span>第 {{q.number}} 题</span></div>
       <div class="question-heading">
-        <div class="heading-top"><div class="question-index">QUESTION {{String(q.number).padStart(2,'0')}} <span>/ {{String(questions.length).padStart(2,'0')}}</span></div><span class="type-tag">{{q.type}}</span></div>
-        <h1>{{q.title}}</h1><p class="question-method"><strong>结构化表达：</strong>{{rich?.method || q.method}}</p>
+        <div class="heading-top"><div class="question-index">QUESTION {{String(q.number).padStart(2,'0')}} <span>/ {{String(questions.length).padStart(2,'0')}}</span></div><span class="type-tag">{{q.ready ? q.type : '待更新'}}</span></div>
+        <h1><span v-if="q.starred" class="manual-star" role="img" aria-label="手册标星题" title="手册标星题">★</span>{{q.title}}</h1><p v-if="q.ready" class="question-method"><strong>结构化表达：</strong>{{rich?.method || q.method}}</p>
       </div>
-      <div class="learning-card">
+      <div v-if="!q.ready" class="learning-card pending-content"><h2>待更新</h2><p>本题已按面渣手册目录收录，五阶段学习内容尚未填写。</p><p>可以先学习其他已更新题目。</p></div>
+      <div v-else class="learning-card">
         <div class="stages" role="tablist" aria-label="五阶段学习">
           <button v-for="s in stages" :key="s.id" :class="{active:stage===s.id}" role="tab" :aria-selected="stage===s.id" :id="'tab-'+s.id" :aria-controls="'panel-'+s.id" @click="selectStage(s.id)" @keydown.right.prevent="gotoStage(1)" @keydown.left.prevent="gotoStage(-1)"><span class="stage-n">{{s.id}}</span><span>{{s.name}}</span></button>
         </div>
@@ -143,6 +131,11 @@ function gotoStage(delta){const next=stage.value+delta;if(next>=1&&next<=5)selec
 </template>
 
 <style scoped>
+.manual-star{display:inline-block;color:#b77912;margin-right:5px;vertical-align:baseline}
+
+.pending-badge{font-size:11px;color:#7a857e;white-space:nowrap;margin-left:auto}
+.pending-content{padding:28px;line-height:1.8;color:#617367}
+.pending-content h2{color:#354e41}
 .chapter-navigation{gap:12px}
 .chapter-group{display:flex;flex-direction:column;gap:6px}
 .chapter-toggle{width:100%;align-items:center;text-align:left;padding:6px 4px}

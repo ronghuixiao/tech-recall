@@ -1,0 +1,419 @@
+{
+  "status": "ready",
+  "starred": false,
+  "meta": {
+    "id": "redis-008",
+    "number": 8,
+    "chapter": "基础知识",
+    "title": "说说 Redis 的常用命令（补充）",
+    "type": "分类列举题 + 细节追问题",
+    "method": "数据类型 → 常用命令 → 作用；重点命令再按参数、原理、场景解释。",
+    "source": "《面渣逆袭 Redis 篇 V2.0》第 46–49 页",
+    "answers": [
+      {
+        "title": "五种类型和通用命令",
+        "text": "String：SET、GET、INCR；List：LPUSH、LPOP、LRANGE；Hash：HSET、HGET、HGETALL；Set：SADD、SISMEMBER；ZSet：ZADD、ZRANGE、ZINCRBY；通用：EXPIRE、TTL、DEL、SCAN。生产中避免用 KEYS 全量扫描大键空间。"
+      },
+      {
+        "title": "SET 参数",
+        "text": "NX 仅当键不存在时设置，XX 仅当键存在时设置，EX 指定秒级 TTL，PX 指定毫秒级 TTL。SET lock_key unique_token NX PX 30000 将条件写入和过期原子化，是简单锁的基础。"
+      },
+      {
+        "title": "SADD",
+        "text": "向集合添加成员，重复成员不会重复保存。常见哈希表编码下添加单个成员平均 O(1)，添加 N 个平均 O(N)，其他紧凑编码的实际成本可能不同。"
+      },
+      {
+        "title": "INCR",
+        "text": "原子递增一个整数值，不存在时以 0 为初始值后递增。非合法整数或溢出会报错。适合计数等场景。"
+      }
+    ],
+    "mnemonic": "按类型记命令；NX 不存在，XX 已存在，EX 秒，PX 毫秒；INCR 原子递增。",
+    "demo": "set"
+  },
+  "understanding": {
+    "method": "分类列举题 + 细节追问题。按照“数据类型 → 常用命令 → 命令作用”的结构进行回答，再针对 SET、SADD 和 INCR 等重要命令展开参数、时间复杂度、原子性与使用场景。",
+    "sections": [
+      {
+        "title": "Redis 常用命令有哪些？",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "Redis 支持多种数据类型，不同类型有对应的操作命令。我主要按照五种基本数据类型和通用命令进行介绍。"
+          },
+          {
+            "kind": "table",
+            "headers": [
+              "数据类型",
+              "常用命令",
+              "作用"
+            ],
+            "rows": [
+              [
+                "String",
+                "SET、GET、INCR",
+                "设置、获取、递增"
+              ],
+              [
+                "List",
+                "LPUSH、LPOP、LRANGE",
+                "插入、弹出、范围查询"
+              ],
+              [
+                "Hash",
+                "HSET、HGET、HGETALL",
+                "设置字段、获取字段、获取全部字段"
+              ],
+              [
+                "Set",
+                "SADD、SISMEMBER",
+                "添加元素、判断成员存在"
+              ],
+              [
+                "ZSet",
+                "ZADD、ZRANGE、ZINCRBY",
+                "添加成员、范围查询、增加分数"
+              ],
+              [
+                "通用",
+                "EXPIRE、TTL、DEL、KEYS / SCAN",
+                "过期设置、剩余时间、删除、遍历"
+              ]
+            ]
+          },
+          {
+            "kind": "p",
+            "text": "如果面试官继续追问具体命令，可以按下面的详细分类介绍。"
+          },
+          {
+            "kind": "table",
+            "headers": [
+              "String 命令",
+              "作用",
+              "示例"
+            ],
+            "rows": [
+              [
+                "SET",
+                "设置值",
+                "SET name Tom"
+              ],
+              [
+                "GET",
+                "获取值",
+                "GET name"
+              ],
+              [
+                "INCR / DECR",
+                "加 1 / 减 1",
+                "INCR count"
+              ],
+              [
+                "INCRBY",
+                "增加指定整数",
+                "INCRBY views 10"
+              ],
+              [
+                "APPEND",
+                "追加字符串",
+                "APPEND log done"
+              ],
+              [
+                "GETRANGE",
+                "获取子串",
+                "GETRANGE name 0 2"
+              ],
+              [
+                "MSET",
+                "批量设置",
+                "MSET a 1 b 2"
+              ]
+            ]
+          },
+          {
+            "kind": "table",
+            "headers": [
+              "类型",
+              "其他命令及作用"
+            ],
+            "rows": [
+              [
+                "List",
+                "RPUSH 尾部加入；RPOP 尾部弹出"
+              ],
+              [
+                "Hash",
+                "HDEL 删除字段"
+              ],
+              [
+                "Set",
+                "SREM 删除成员；SMEMBERS 返回全部成员"
+              ],
+              [
+                "ZSet",
+                "ZREVRANGE 按降序取范围；ZREM 删除成员"
+              ]
+            ]
+          },
+          {
+            "kind": "note",
+            "text": "手册列出 KEYS，之前整理时同时保留了 SCAN：大键空间遍历时优先考虑分批扫描，避免 KEYS 全量阻塞。"
+          }
+        ]
+      },
+      {
+        "title": "详细说说 SET 命令",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "SET 用于设置字符串类型的键值。默认会覆盖已有值，还支持设置过期时间、条件写入以及获取原值，因此常用于缓存、分布式锁、Session 等场景。"
+          },
+          {
+            "kind": "code",
+            "lang": "redis",
+            "text": "SET key value [EX seconds | PX milliseconds | EXAT unix-time-seconds | PXAT unix-time-milliseconds | KEEPTTL] [NX | XX] [GET]"
+          },
+          {
+            "kind": "table",
+            "headers": [
+              "参数",
+              "作用"
+            ],
+            "rows": [
+              [
+                "NX",
+                "键不存在时才设置"
+              ],
+              [
+                "XX",
+                "键已存在时才设置"
+              ],
+              [
+                "EX",
+                "设置过期时间，单位秒"
+              ],
+              [
+                "PX",
+                "设置过期时间，单位毫秒"
+              ],
+              [
+                "EXAT / PXAT",
+                "指定绝对过期时间戳（秒 / 毫秒）"
+              ],
+              [
+                "KEEPTTL",
+                "保留原有过期时间"
+              ],
+              [
+                "GET",
+                "返回原字符串值"
+              ]
+            ]
+          },
+          {
+            "kind": "p",
+            "text": "例如："
+          },
+          {
+            "kind": "code",
+            "lang": "redis",
+            "text": "SET username \"Tom\"\nSET username \"Tom\" EX 60\nSET lock_key unique_token NX EX 30\nSET session:123 session_data EX 1800"
+          },
+          {
+            "kind": "p",
+            "text": "第三条命令把条件加锁与设置过期时间合并为一次原子操作，避免分开执行时只获取锁、却因异常没有设置过期时间的问题。锁的释放还要确认持有者身份。"
+          }
+        ]
+      },
+      {
+        "title": "SADD 命令的时间复杂度是多少？",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "SADD 用于向 Set 集合中添加一个或多个成员。如果成员已经存在，不会重复添加，返回值是本次真正新增的成员数量。手册中的复杂度结论是添加 N 个成员为 O(N)，即平均每个成员 O(1)。"
+          },
+          {
+            "kind": "code",
+            "lang": "redis",
+            "text": "SADD fruits apple banana orange\n# 返回 3\nSADD fruits apple pear\n# 返回 1"
+          },
+          {
+            "kind": "p",
+            "text": "第二次添加时 apple 已经存在，只有 pear 新增，因此返回 1。"
+          }
+        ]
+      },
+      {
+        "title": "INCR 命令了解吗？",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "INCR 是原子自增命令，每次将指定 key 的整数值加一。如果 key 不存在，先按初始值 0 处理，再加 1，第一次返回 1。已有值必须可以解析为合法整数。"
+          },
+          {
+            "kind": "code",
+            "lang": "redis",
+            "text": "INCR article:views\n# 返回 1\nINCR article:views\n# 返回 2"
+          },
+          {
+            "kind": "p",
+            "text": "它常用于访问量、点赞量、分布式 ID 计数等场景，也可以配合过期时间进行固定窗口限流。手册的限流示例是第一次计数时设置 60 秒过期，第 11 次开始拒绝。"
+          },
+          {
+            "kind": "code",
+            "lang": "lua",
+            "text": "local count = redis.call('INCR', KEYS[1])\nif count == 1 then\n    redis.call('EXPIRE', KEYS[1], 60)\nend\nif count > 10 then\n    return 0\nend\nreturn 1"
+          },
+          {
+            "kind": "p",
+            "text": "这里将手册的限流伪代码改写为 Lua 形式，使自增、首次设置过期时间与判断在一次执行中完成。INCR 本身具有原子性，多条独立命令的组合则需要额外保证。"
+          }
+        ]
+      }
+    ]
+  },
+  "framework": {
+    "overall": "分类式表达",
+    "diagrams": [
+      {
+        "kind": "branch",
+        "root": "Redis 常用命令",
+        "nodes": [
+          {
+            "label": "类型专属命令",
+            "detail": "String、List、Hash、Set、ZSet"
+          },
+          {
+            "label": "通用操作命令",
+            "detail": "过期、删除、遍历"
+          }
+        ]
+      },
+      {
+        "kind": "chain",
+        "caption": "详细介绍某个重点命令时",
+        "nodes": [
+          {
+            "label": "命令作用",
+            "detail": ""
+          },
+          {
+            "label": "参数或原理",
+            "detail": ""
+          },
+          {
+            "label": "应用场景",
+            "detail": ""
+          }
+        ]
+      }
+    ],
+    "training": "分类列举 + 由总到细。",
+    "explanation": [
+      "面对这种涉及大量知识点的问题，不要直接罗列十几个命令，而是先确定分类依据，再逐类列举。",
+      "如果面试官进一步追问某个命令，就从宏观分类切换到微观解释，介绍这个命令的作用、参数、原理以及典型应用场景。"
+    ]
+  },
+  "keywords": [
+    {
+      "label": "String",
+      "keywords": [
+        "SET",
+        "GET",
+        "INCR"
+      ]
+    },
+    {
+      "label": "List",
+      "keywords": [
+        "LPUSH",
+        "LPOP",
+        "LRANGE"
+      ]
+    },
+    {
+      "label": "Hash",
+      "keywords": [
+        "HSET",
+        "HGET",
+        "HGETALL"
+      ]
+    },
+    {
+      "label": "Set",
+      "keywords": [
+        "SADD",
+        "SISMEMBER"
+      ]
+    },
+    {
+      "label": "ZSet",
+      "keywords": [
+        "ZADD",
+        "ZRANGE",
+        "ZINCRBY"
+      ]
+    },
+    {
+      "label": "通用",
+      "keywords": [
+        "EXPIRE / TTL",
+        "DEL",
+        "SCAN"
+      ]
+    }
+  ],
+  "memory": {
+    "framework": "五种基本数据类型 + 通用命令。",
+    "items": [
+      [
+        "String",
+        "SET、GET、INCR。"
+      ],
+      [
+        "List",
+        "LPUSH、LPOP、LRANGE。"
+      ],
+      [
+        "Hash",
+        "HSET、HGET、HGETALL。"
+      ],
+      [
+        "Set",
+        "SADD、SISMEMBER。"
+      ],
+      [
+        "ZSet",
+        "ZADD、ZRANGE、ZINCRBY。"
+      ],
+      [
+        "通用",
+        "EXPIRE、TTL、DEL、SCAN；大键空间避免直接用 KEYS 全量扫描。"
+      ]
+    ],
+    "followups": [
+      [
+        "SET",
+        "NX 不存在、XX 已存在、EX 秒、PX 毫秒；条件写入与过期可合为原子操作；EXAT/PXAT、KEEPTTL、GET 是补充选项。"
+      ],
+      [
+        "SADD",
+        "元素去重；哈希表编码下单个成员平均 O(1)，N 个平均 O(N)。"
+      ],
+      [
+        "INCR",
+        "原子递增；Key 不存在则从 0 开始加 1；可用于计数与限流。"
+      ]
+    ],
+    "related": "第 3 题掌握每种数据类型的特点和应用场景，第 8 题补充每种类型的具体操作方式。SET 对应第 2 题的分布式锁，INCR 对应第 6 题的单条命令原子性。"
+  },
+  "recall": {
+    "prompt": "列举 Redis 各类型常用命令，补充 SET 参数、SADD 时间复杂度以及 INCR 的原子性。",
+    "checks": [
+      "五类命令",
+      "通用命令",
+      "NX/XX/EX/PX",
+      "SADD 平均复杂度",
+      "INCR 及初始值"
+    ]
+  }
+}

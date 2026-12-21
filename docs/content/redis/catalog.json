@@ -1,0 +1,842 @@
+[
+  {
+    "name": "基础",
+    "page": 5,
+    "questions": [
+      {
+        "number": 1,
+        "title": "说说什么是 Redis?",
+        "page": 5,
+        "children": [
+          {
+            "title": "Redis 和 MySQL 的区别？",
+            "page": 6
+          },
+          {
+            "title": "项目里哪里用到了 Redis？",
+            "page": 7
+          },
+          {
+            "title": "部署过 Redis 吗？",
+            "page": 10
+          },
+          {
+            "title": "Redis 的高可用方案有部署过吗？",
+            "page": 11
+          }
+        ],
+        "file": "01-基础/001-★-说说什么是 Redis？.json",
+        "starred": true
+      },
+      {
+        "number": 2,
+        "title": "Redis 可以用来干什么？",
+        "page": 12,
+        "children": [],
+        "file": "01-基础/002-Redis 可以用来干什么？.json",
+        "starred": false
+      },
+      {
+        "number": 3,
+        "title": "Redis有哪些数据类型？",
+        "page": 16,
+        "children": [
+          {
+            "title": "详细介绍下字符串？",
+            "page": 17
+          },
+          {
+            "title": "详细介绍下列表？",
+            "page": 18
+          },
+          {
+            "title": "详细介绍下哈希？",
+            "page": 18
+          },
+          {
+            "title": "详细介绍下集合？",
+            "page": 19
+          },
+          {
+            "title": "详细介绍下有序集合？",
+            "page": 20
+          },
+          {
+            "title": "详细介绍下Bitmap？",
+            "page": 20
+          },
+          {
+            "title": "详细介绍下HyperLogLog？",
+            "page": 21
+          },
+          {
+            "title": "详细介绍下GEO？",
+            "page": 23
+          },
+          {
+            "title": "为什么使用 hash 类型而不使用 string 类型序列化存储？",
+            "page": 24
+          }
+        ],
+        "file": "01-基础/003-★-Redis有哪些数据类型？.json",
+        "starred": true
+      },
+      {
+        "number": 4,
+        "title": "Redis 为什么快呢？",
+        "page": 27,
+        "children": [],
+        "file": "01-基础/004-★-Redis 为什么快呢？.json",
+        "starred": true
+      },
+      {
+        "number": 5,
+        "title": "能详细说一下IO多路复用吗？",
+        "page": 34,
+        "children": [
+          {
+            "title": "请说说 select、poll、epoll、kqueue 和 IOCP 的区别？",
+            "page": 35
+          },
+          {
+            "title": "举个例子说一下 IO 多路复用？",
+            "page": 37
+          },
+          {
+            "title": "举例子说一下阻塞 IO和 IO 多路复用的差别？",
+            "page": 37
+          },
+          {
+            "title": "select、poll 和 epoll 的实现原理？",
+            "page": 40
+          }
+        ],
+        "file": "01-基础/005-能详细说一下IO多路复用吗？.json",
+        "starred": false
+      },
+      {
+        "number": 6,
+        "title": "Redis为什么早期选择单线程？",
+        "page": 42,
+        "children": [],
+        "file": "01-基础/006-Redis为什么早期选择单线程？.json",
+        "starred": false
+      },
+      {
+        "number": 7,
+        "title": "Redis 6.0 使用多线程是怎么回事?",
+        "page": 44,
+        "children": [],
+        "file": "01-基础/007-Redis 6.0 使用多线程是怎么回事？.json",
+        "starred": false
+      },
+      {
+        "number": 8,
+        "title": "说说 Redis 的常用命令（补充）",
+        "page": 46,
+        "children": [
+          {
+            "title": "详细说说 set 命令？",
+            "page": 47
+          },
+          {
+            "title": "sadd 命令的时间复杂度是多少？",
+            "page": 48
+          },
+          {
+            "title": "incr命令了解吗？",
+            "page": 49
+          }
+        ],
+        "file": "01-基础/008-说说 Redis 的常用命令（补充）.json",
+        "starred": false
+      },
+      {
+        "number": 9,
+        "title": "单线程的Redis QPS 能到多少？(补充)",
+        "page": 50,
+        "children": [],
+        "file": "01-基础/009-单线程的Redis QPS 能到多少？(补充).json",
+        "starred": false
+      }
+    ]
+  },
+  {
+    "name": "持久化",
+    "page": 51,
+    "questions": [
+      {
+        "number": 10,
+        "title": "Redis的持久化方式有哪些？",
+        "page": 51,
+        "children": [
+          {
+            "title": "详细说一下 RDB？",
+            "page": 53
+          },
+          {
+            "title": "什么情况下会自动触发 RDB 持久化？",
+            "page": 56
+          },
+          {
+            "title": "详细说一下 AOF？",
+            "page": 57
+          },
+          {
+            "title": "AOF 的刷盘策略了解吗？",
+            "page": 58
+          },
+          {
+            "title": "说说AOF的重写机制？",
+            "page": 59
+          },
+          {
+            "title": "AOF 重写的具体过程是怎样的？",
+            "page": 60
+          },
+          {
+            "title": "AOF 文件存储的是什么类型的数据？",
+            "page": 61
+          },
+          {
+            "title": "AOF重写期间命令可能会写入两次，会造成什么影响？",
+            "page": 62
+          }
+        ],
+        "file": "02-持久化/010-★-Redis的持久化方式有哪些？.json",
+        "starred": true
+      },
+      {
+        "number": 11,
+        "title": "RDB 和 AOF 各自有什么优缺点？",
+        "page": 64,
+        "children": [],
+        "file": "02-持久化/011-RDB 和 AOF 各自有什么优缺点？.json",
+        "starred": false
+      },
+      {
+        "number": 12,
+        "title": "RDB 和 AOF 如何选择？",
+        "page": 65,
+        "children": [],
+        "file": "02-持久化/012-RDB 和 AOF 如何选择？.json",
+        "starred": false
+      },
+      {
+        "number": 13,
+        "title": "Redis如何恢复数据？",
+        "page": 67,
+        "children": [],
+        "file": "02-持久化/013-Redis如何恢复数据？.json",
+        "starred": false
+      },
+      {
+        "number": 14,
+        "title": "Redis 4.0 的混合持久化了解吗？",
+        "page": 68,
+        "children": [
+          {
+            "title": "如何设置持久化模式？",
+            "page": 69
+          },
+          {
+            "title": "你在开发中是怎么配置 RDB 和 AOF 的？",
+            "page": 69
+          }
+        ],
+        "file": "02-持久化/014-★-Redis 4.0 的混合持久化了解吗？.json",
+        "starred": true
+      }
+    ]
+  },
+  {
+    "name": "高可用",
+    "page": 70,
+    "questions": [
+      {
+        "number": 15,
+        "title": "主从复制了解吗？",
+        "page": 70,
+        "children": [
+          {
+            "title": "主从复制的主要作用是什么?",
+            "page": 71
+          },
+          {
+            "title": "什么情况下会出现主从复制数据不一致？",
+            "page": 72
+          },
+          {
+            "title": "主从复制数据不一致的解决方案有哪些？",
+            "page": 74
+          }
+        ],
+        "file": "03-高可用/015-主从复制了解吗？.json",
+        "starred": false
+      },
+      {
+        "number": 16,
+        "title": "Redis主从有几种常见的拓扑结构？",
+        "page": 75,
+        "children": [],
+        "file": "03-高可用/016-Redis主从有几种常见的拓扑结构？.json",
+        "starred": false
+      },
+      {
+        "number": 17,
+        "title": "Redis的主从复制原理了解吗？",
+        "page": 77,
+        "children": [],
+        "file": "03-高可用/017-Redis的主从复制原理了解吗？.json",
+        "starred": false
+      },
+      {
+        "number": 18,
+        "title": "详细说说全量同步和增量同步？",
+        "page": 82,
+        "children": [],
+        "file": "03-高可用/018-详细说说全量同步和增量同步？.json",
+        "starred": false
+      },
+      {
+        "number": 19,
+        "title": "主从复制存在哪些问题呢？",
+        "page": 85,
+        "children": [
+          {
+            "title": "脑裂问题了解吗？",
+            "page": 86
+          }
+        ],
+        "file": "03-高可用/019-主从复制存在哪些问题呢？.json",
+        "starred": false
+      },
+      {
+        "number": 20,
+        "title": "Redis哨兵机制了解吗？",
+        "page": 88,
+        "children": [],
+        "file": "03-高可用/020-Redis哨兵机制了解吗？.json",
+        "starred": false
+      },
+      {
+        "number": 21,
+        "title": "Redis哨兵的工作原理知道吗？",
+        "page": 89,
+        "children": [],
+        "file": "03-高可用/021-Redis哨兵的工作原理知道吗？.json",
+        "starred": false
+      },
+      {
+        "number": 22,
+        "title": "Redis领导者选举了解吗？",
+        "page": 92,
+        "children": [],
+        "file": "03-高可用/022-Redis领导者选举了解吗？.json",
+        "starred": false
+      },
+      {
+        "number": 23,
+        "title": "新的主节点是怎样被挑选出来的？",
+        "page": 97,
+        "children": [],
+        "file": "03-高可用/023-新的主节点是怎样被挑选出来的？.json",
+        "starred": false
+      },
+      {
+        "number": 24,
+        "title": "Redis集群了解吗？",
+        "page": 100,
+        "children": [],
+        "file": "03-高可用/024-Redis集群了解吗？.json",
+        "starred": false
+      },
+      {
+        "number": 25,
+        "title": "请详细说一说Redis Cluster？（补充）",
+        "page": 101,
+        "children": [],
+        "file": "03-高可用/025-请详细说一说Redis Cluster？（补充）.json",
+        "starred": false
+      },
+      {
+        "number": 26,
+        "title": "集群中数据如何分区？",
+        "page": 104,
+        "children": [],
+        "file": "03-高可用/026-集群中数据如何分区？.json",
+        "starred": false
+      },
+      {
+        "number": 27,
+        "title": "能说说 Redis 集群的原理吗？",
+        "page": 109,
+        "children": [
+          {
+            "title": "部署 Redis 集群至少需要几个物理节点？",
+            "page": 113
+          }
+        ],
+        "file": "03-高可用/027-能说说 Redis 集群的原理吗？.json",
+        "starred": false
+      },
+      {
+        "number": 28,
+        "title": "说说Redis集群的动态伸缩？",
+        "page": 114,
+        "children": [
+          {
+            "title": "MOVED 和 ASK 重定向的区别？",
+            "page": 117
+          }
+        ],
+        "file": "03-高可用/028-说说Redis集群的动态伸缩？.json",
+        "starred": false
+      }
+    ]
+  },
+  {
+    "name": "缓存设计",
+    "page": 119,
+    "questions": [
+      {
+        "number": 29,
+        "title": "什么是缓存击穿？",
+        "page": 120,
+        "children": [
+          {
+            "title": "什么是缓存穿透？",
+            "page": 122
+          },
+          {
+            "title": "什么是缓存雪崩？",
+            "page": 127
+          }
+        ],
+        "file": "04-缓存设计/029-★-什么是缓存击穿？.json",
+        "starred": true
+      },
+      {
+        "number": 30,
+        "title": "能说说布隆过滤器吗？",
+        "page": 132,
+        "children": [
+          {
+            "title": "布隆过滤器存在误判吗？",
+            "page": 133
+          },
+          {
+            "title": "布隆过滤器支持删除吗？",
+            "page": 135
+          },
+          {
+            "title": "为什么不能用哈希表而是用布隆过滤器？",
+            "page": 136
+          }
+        ],
+        "file": "04-缓存设计/030-★-能说说布隆过滤器吗？.json",
+        "starred": true
+      },
+      {
+        "number": 31,
+        "title": "如何保证缓存和数据库的数据⼀致性？",
+        "page": 137,
+        "children": [
+          {
+            "title": "那再来说说为什么要删除缓存而不是更新缓存？",
+            "page": 139
+          },
+          {
+            "title": "那再说说为什么要先更新数据库，再删除缓存？",
+            "page": 140
+          },
+          {
+            "title": "那假如对缓存数据库一致性要求很高，该怎么办呢？",
+            "page": 142
+          }
+        ],
+        "file": "04-缓存设计/031-★-如何保证缓存和数据库的数据⼀致性？.json",
+        "starred": true
+      },
+      {
+        "number": 32,
+        "title": "如何保证本地缓存和分布式缓存的一致？",
+        "page": 147,
+        "children": [
+          {
+            "title": "如果在项目中多个地方都要使用到二级缓存的逻辑，如何设计这一块？",
+            "page": 151
+          },
+          {
+            "title": "本地缓存和 Redis 的区别了解吗？",
+            "page": 152
+          }
+        ],
+        "file": "04-缓存设计/032-如何保证本地缓存和分布式缓存的一致？.json",
+        "starred": false
+      },
+      {
+        "number": 33,
+        "title": "什么是热Key？",
+        "page": 152,
+        "children": [
+          {
+            "title": "那怎么监控热Key 呢？",
+            "page": 153
+          }
+        ],
+        "file": "04-缓存设计/033-什么是热Key？.json",
+        "starred": false
+      },
+      {
+        "number": 34,
+        "title": "那怎么处理热Key 呢？",
+        "page": 154,
+        "children": [],
+        "file": "04-缓存设计/034-那怎么处理热Key 呢？.json",
+        "starred": false
+      },
+      {
+        "number": 35,
+        "title": "怎么处理大 Key 呢？",
+        "page": 156,
+        "children": [],
+        "file": "04-缓存设计/035-怎么处理大 Key 呢？.json",
+        "starred": false
+      },
+      {
+        "number": 36,
+        "title": "缓存预热怎么做呢？",
+        "page": 159,
+        "children": [],
+        "file": "04-缓存设计/036-缓存预热怎么做呢？.json",
+        "starred": false
+      },
+      {
+        "number": 37,
+        "title": "无底洞问题听说过吗？如何解决？",
+        "page": 160,
+        "children": [],
+        "file": "04-缓存设计/037-无底洞问题听说过吗？如何解决？.json",
+        "starred": false
+      }
+    ]
+  },
+  {
+    "name": "Redis 运维",
+    "page": 161,
+    "questions": [
+      {
+        "number": 38,
+        "title": "Redis 报内存不足怎么处理？",
+        "page": 161,
+        "children": [],
+        "file": "05-Redis运维/038-Redis 报内存不足怎么处理？.json",
+        "starred": false
+      },
+      {
+        "number": 39,
+        "title": "Redis key过期策略有哪些？",
+        "page": 163,
+        "children": [],
+        "file": "05-Redis运维/039-Redis key过期策略有哪些？.json",
+        "starred": false
+      },
+      {
+        "number": 40,
+        "title": "Redis有哪些内存淘汰策略？",
+        "page": 165,
+        "children": [],
+        "file": "05-Redis运维/040-★-Redis有哪些内存淘汰策略？.json",
+        "starred": true
+      },
+      {
+        "number": 41,
+        "title": "LRU 和 LFU 的区别是什么？",
+        "page": 166,
+        "children": [],
+        "file": "05-Redis运维/041-LRU 和 LFU 的区别是什么？.json",
+        "starred": false
+      },
+      {
+        "number": 42,
+        "title": "Redis发生阻塞了怎么解决？",
+        "page": 168,
+        "children": [],
+        "file": "05-Redis运维/042-Redis发生阻塞了怎么解决？.json",
+        "starred": false
+      }
+    ]
+  },
+  {
+    "name": "Redis 应用",
+    "page": 169,
+    "questions": [
+      {
+        "number": 43,
+        "title": "Redis如何实现异步消息队列？",
+        "page": 169,
+        "children": [],
+        "file": "06-Redis应用/043-Redis如何实现异步消息队列？.json",
+        "starred": false
+      },
+      {
+        "number": 44,
+        "title": "Redis如何实现延时消息队列?",
+        "page": 171,
+        "children": [],
+        "file": "06-Redis应用/044-Redis如何实现延时消息队列？.json",
+        "starred": false
+      },
+      {
+        "number": 45,
+        "title": "Redis支持事务吗？",
+        "page": 174,
+        "children": [
+          {
+            "title": "说一下 Redis 事务的原理？",
+            "page": 178
+          },
+          {
+            "title": "Redis 事务有哪些注意点？",
+            "page": 180
+          },
+          {
+            "title": "Redis事务为什么不支持回滚？",
+            "page": 180
+          },
+          {
+            "title": "Redis事务满足原子性吗？要怎么改进？",
+            "page": 180
+          },
+          {
+            "title": "Redis 事务的 ACID 特性如何体现？",
+            "page": 181
+          }
+        ],
+        "file": "06-Redis应用/045-★-Redis支持事务吗？.json",
+        "starred": true
+      },
+      {
+        "number": 46,
+        "title": "有Lua脚本操作Redis的经验吗？",
+        "page": 183,
+        "children": [],
+        "file": "06-Redis应用/046-有Lua脚本操作Redis的经验吗？.json",
+        "starred": false
+      },
+      {
+        "number": 47,
+        "title": "Redis的管道Pipeline了解吗？",
+        "page": 185,
+        "children": [
+          {
+            "title": "什么场景下适合使用 Pipeline呢？",
+            "page": 187
+          },
+          {
+            "title": "有了解过 Pipeline 的底层原理吗？",
+            "page": 187
+          }
+        ],
+        "file": "06-Redis应用/047-Redis的管道Pipeline了解吗？.json",
+        "starred": false
+      },
+      {
+        "number": 48,
+        "title": "Redis能实现分布式锁吗？",
+        "page": 190,
+        "children": [
+          {
+            "title": "Redis如何保证 SETNX 不会发生冲突？",
+            "page": 190
+          },
+          {
+            "title": "SETNX有什么问题，如何解决？",
+            "page": 191
+          },
+          {
+            "title": "Redisson了解多少？",
+            "page": 192
+          },
+          {
+            "title": "详细说说Redisson的看门狗机制？",
+            "page": 194
+          },
+          {
+            "title": "看门狗机制中的检查锁过程是原子操作吗？",
+            "page": 195
+          },
+          {
+            "title": "Redlock你了解多少？",
+            "page": 196
+          },
+          {
+            "title": "红锁能不能保证百分百上锁？",
+            "page": 197
+          },
+          {
+            "title": "项目中有用到分布式锁吗？",
+            "page": 198
+          }
+        ],
+        "file": "06-Redis应用/048-★-Redis能实现分布式锁吗？.json",
+        "starred": true
+      }
+    ]
+  },
+  {
+    "name": "底层结构",
+    "page": 200,
+    "questions": [
+      {
+        "number": 49,
+        "title": "Redis都有哪些底层数据结构？",
+        "page": 200,
+        "children": [
+          {
+            "title": "简单介绍下链表？",
+            "page": 206
+          },
+          {
+            "title": "关于整数集合，能再详细说说吗？",
+            "page": 207
+          },
+          {
+            "title": "说一下zset 的底层原理？",
+            "page": 208
+          },
+          {
+            "title": "你知道为什么Redis 7.0要用listpack来替代ziplist吗？",
+            "page": 210
+          },
+          {
+            "title": "连锁更新是怎么发生的？",
+            "page": 211
+          }
+        ],
+        "file": "07-底层结构/049-★-Redis都有哪些底层数据结构？.json",
+        "starred": true
+      },
+      {
+        "number": 50,
+        "title": "Redis 为什么不用 C 语言的原生字符串？",
+        "page": 213,
+        "children": [],
+        "file": "07-底层结构/050-Redis 为什么不用 C 语言的原生字符串？.json",
+        "starred": false
+      },
+      {
+        "number": 51,
+        "title": "你研究过 Redis 的字典源码吗？",
+        "page": 214,
+        "children": [
+          {
+            "title": "遇到哈希冲突怎么办？",
+            "page": 216
+          }
+        ],
+        "file": "07-底层结构/051-你研究过 Redis 的字典源码吗？.json",
+        "starred": false
+      },
+      {
+        "number": 52,
+        "title": "你了解跳表吗？",
+        "page": 219,
+        "children": [
+          {
+            "title": "怎么往跳表插入节点呢？",
+            "page": 219
+          },
+          {
+            "title": "zset为什么要使用跳表呢？",
+            "page": 223
+          },
+          {
+            "title": "跳表是如何定义的呢？",
+            "page": 223
+          },
+          {
+            "title": "span 跨度有什么用？",
+            "page": 224
+          },
+          {
+            "title": "为什么跳表的范围查询效率比字典高？",
+            "page": 226
+          }
+        ],
+        "file": "07-底层结构/052-★-你了解跳表吗？.json",
+        "starred": true
+      },
+      {
+        "number": 53,
+        "title": "压缩列表了解吗？",
+        "page": 228,
+        "children": [
+          {
+            "title": "ziplist 的节点数量会超过 65535 吗？",
+            "page": 231
+          },
+          {
+            "title": "ziplist 的编码类型了解多少？",
+            "page": 231
+          }
+        ],
+        "file": "07-底层结构/053-压缩列表了解吗？.json",
+        "starred": false
+      },
+      {
+        "number": 54,
+        "title": "quicklist 了解吗？",
+        "page": 234,
+        "children": [
+          {
+            "title": "LZF 压缩算法了解吗？",
+            "page": 237
+          }
+        ],
+        "file": "07-底层结构/054-quicklist 了解吗？.json",
+        "starred": false
+      }
+    ]
+  },
+  {
+    "name": "补充",
+    "page": 239,
+    "questions": [
+      {
+        "number": 55,
+        "title": "假如 Redis 里面有 1 亿个 key，其中有 10w 个 key 是以某个固定的已知的前缀开头的，如何将它们全部找出来？",
+        "page": 239,
+        "children": [],
+        "file": "08-补充/055-假如 Redis 里面有 1 亿个 key，其中有 10w 个 key 是以某个固定的已知的前缀开头的，如何将它们全部找出来？.json",
+        "starred": false
+      },
+      {
+        "number": 56,
+        "title": "Redis在秒杀场景下可以扮演什么角色？",
+        "page": 240,
+        "children": [
+          {
+            "title": "Redis具体如何实现削峰呢？",
+            "page": 244
+          },
+          {
+            "title": "Redis如何做限流呢？",
+            "page": 248
+          }
+        ],
+        "file": "08-补充/056-Redis在秒杀场景下可以扮演什么角色？.json",
+        "starred": false
+      },
+      {
+        "number": 57,
+        "title": "客户端宕机后 Redis 服务端如何感知到？",
+        "page": 250,
+        "children": [],
+        "file": "08-补充/057-客户端宕机后 Redis 服务端如何感知到？.json",
+        "starred": false
+      }
+    ]
+  }
+]

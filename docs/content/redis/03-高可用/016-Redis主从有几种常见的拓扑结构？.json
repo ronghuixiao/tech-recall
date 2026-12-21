@@ -1,0 +1,37 @@
+{
+  "status": "pending",
+  "starred": false,
+  "meta": {
+    "id": "redis-016",
+    "number": 16,
+    "chapter": "高可用",
+    "title": "Redis主从有几种常见的拓扑结构？",
+    "type": "",
+    "method": "",
+    "source": "《面渣逆袭 Redis 篇 V2.0》第 75 页",
+    "mnemonic": ""
+  },
+  "understanding": {
+    "method": "",
+    "sections": []
+  },
+  "framework": {
+    "overall": "",
+    "diagrams": [],
+    "training": "",
+    "explanation": [],
+    "general": ""
+  },
+  "keywords": [],
+  "memory": {
+    "framework": "",
+    "items": [],
+    "followups": [],
+    "mnemonic": "",
+    "related": ""
+  },
+  "recall": {
+    "prompt": "",
+    "checks": []
+  }
+}

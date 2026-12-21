@@ -1,0 +1,69 @@
+{
+  "status": "ready",
+  "starred": false,
+  "meta": {
+    "id": "redis-015",
+    "number": 15,
+    "chapter": "高可用",
+    "title": "填写题目标题",
+    "type": "原理流程题",
+    "method": "定义 → 作用 → 流程 → 局限",
+    "source": "《面渣逆袭 Redis 篇 V2.0》第 70–72 页",
+    "mnemonic": "填写一句提示自己的口诀"
+  },
+  "understanding": {
+    "method": "说明你准备如何组织完整回答。",
+    "sections": [
+      {
+        "title": "是什么？",
+        "blocks": [
+          { "kind": "p", "text": "用自己的话解释概念。" },
+          { "kind": "list", "items": ["第一个要点", "第二个要点"] }
+        ]
+      },
+      {
+        "title": "如何工作？有什么局限？",
+        "blocks": [
+          { "kind": "p", "text": "按步骤说明过程，再补充适用条件和局限。" }
+        ]
+      }
+    ]
+  },
+  "framework": {
+    "overall": "定义 → 作用 → 流程 → 局限",
+    "diagrams": [
+      {
+        "kind": "chain",
+        "caption": "回答顺序",
+        "nodes": [
+          { "label": "定义", "detail": "一句话说明是什么" },
+          { "label": "作用", "detail": "解决什么问题" },
+          { "label": "流程", "detail": "按顺序解释步骤" },
+          { "label": "局限", "detail": "适用条件和边界" }
+        ]
+      }
+    ],
+    "training": "先总述，再按步骤展开。",
+    "explanation": ["说明这个回答顺序为什么容易理解。"],
+    "general": "定义 → 作用 → 流程 → 局限"
+  },
+  "keywords": [
+    { "label": "概念与作用", "keywords": ["核心词一", "核心词二"] },
+    { "label": "流程与局限", "keywords": ["步骤提示", "边界提示"] }
+  ],
+  "memory": {
+    "framework": "定义 → 作用 → 流程 → 局限。",
+    "items": [
+      ["定义", "一句能够直接说出口的精简回答。"],
+      ["作用", "保留需要记住的核心要点。"],
+      ["流程与局限", "补上必要步骤、前提和限制。"]
+    ],
+    "followups": [],
+    "mnemonic": "填写记忆口诀，也可以留空字符串",
+    "related": "与其他题目的联系，也可以留空字符串"
+  },
+  "recall": {
+    "prompt": "用一句模拟面试问题，覆盖本题的主要知识和追问。",
+    "checks": ["能解释概念", "能说明主要作用", "能按顺序介绍流程", "能说清局限"]
+  }
+}

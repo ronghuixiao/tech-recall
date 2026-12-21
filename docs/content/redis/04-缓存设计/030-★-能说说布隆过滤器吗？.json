@@ -1,0 +1,37 @@
+{
+  "status": "pending",
+  "starred": true,
+  "meta": {
+    "id": "redis-030",
+    "number": 30,
+    "chapter": "缓存设计",
+    "title": "能说说布隆过滤器吗？",
+    "type": "",
+    "method": "",
+    "source": "《面渣逆袭 Redis 篇 V2.0》第 132 页",
+    "mnemonic": ""
+  },
+  "understanding": {
+    "method": "",
+    "sections": []
+  },
+  "framework": {
+    "overall": "",
+    "diagrams": [],
+    "training": "",
+    "explanation": [],
+    "general": ""
+  },
+  "keywords": [],
+  "memory": {
+    "framework": "",
+    "items": [],
+    "followups": [],
+    "mnemonic": "",
+    "related": ""
+  },
+  "recall": {
+    "prompt": "",
+    "checks": []
+  }
+}

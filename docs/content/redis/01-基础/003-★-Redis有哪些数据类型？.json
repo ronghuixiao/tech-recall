@@ -1,0 +1,497 @@
+{
+  "status": "ready",
+  "starred": true,
+  "meta": {
+    "id": "redis-003",
+    "number": 3,
+    "chapter": "基础知识",
+    "title": "Redis 有哪些数据类型？",
+    "type": "分类列举题 + 选型对比题",
+    "method": "按类型 → 核心特征 → 应用场景展开，再对比 Hash 与 String。",
+    "source": "《面渣逆袭 Redis 篇 V2.0》第 16–25 页",
+    "answers": [
+      {
+        "title": "五种经典基本类型",
+        "text": "String 可存文本、数字和二进制数据，用于缓存、验证码、计数。List 有序可重复、可从两端插入弹出，用于简单队列。Hash 是字段和值的集合，适合对象属性读写。Set 无序且不重复，适合去重和共同好友。ZSet 元素不重复、按 score 排序，适合排行榜。"
+      },
+      {
+        "title": "Bitmap、HyperLogLog 和 GEO",
+        "text": "Bitmap 用位表示状态，适合签到；HyperLogLog 近似统计不重复元素数量，稠密计数结构约 12 KB、标准误差约 0.81%，适合 UV；GEO 通过地理坐标编码与 ZSet 存储位置，支持距离和附近范围查询。"
+      },
+      {
+        "title": "Hash 和 String 序列化如何选择？",
+        "text": "String 存序列化后的整体对象，修改某个字段通常需要读出、解析、更新、再次序列化。Hash 可直接操作字段，减少部分传输与序列化成本。按对象是整体读写还是字段级读写进行选择。"
+      }
+    ],
+    "mnemonic": "字符串、列表、哈希、集合、有序集合 → 位图、基数、地理位置 → 对象选型"
+  },
+  "understanding": {
+    "method": "分类列举题 + 选型对比题。先总述五种基本类型和三种扩展类型，再统一按照“类型是什么 → 核心特点 → 使用场景”的结构介绍，最后从读写粒度对比 Hash 和 String。",
+    "sections": [
+      {
+        "title": "Redis 有哪些数据类型？",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "Redis 常见的五种基本数据类型分别是 String、List、Hash、Set 和 ZSet。此外，手册还介绍了 Bitmap、HyperLogLog 和 GEO 三种扩展功能。"
+          },
+          {
+            "kind": "table",
+            "headers": [
+              "类型",
+              "主要特点",
+              "应用场景"
+            ],
+            "rows": [
+              [
+                "String",
+                "字符串、数字、二进制",
+                "缓存、验证码、计数器"
+              ],
+              [
+                "List",
+                "有序、允许重复、两端操作",
+                "任务列表、简单队列"
+              ],
+              [
+                "Hash",
+                "字段与值",
+                "对象信息"
+              ],
+              [
+                "Set",
+                "无序、元素不重复",
+                "去重、标签、共同好友"
+              ],
+              [
+                "ZSet",
+                "成员唯一，按 score 排序",
+                "排行榜"
+              ],
+              [
+                "Bitmap",
+                "以位表示状态",
+                "签到、活跃统计"
+              ],
+              [
+                "HyperLogLog",
+                "近似基数统计",
+                "独立访客 UV"
+              ],
+              [
+                "GEO",
+                "经纬度与距离查询",
+                "附近商家"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "title": "详细介绍下 String",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "String 是最基础的类型，能够保存文本、数字以及二进制数据，手册中介绍的单个字符串最大容量为 512 MB。常见的 token、验证码、计数器和序列化对象都可以存为 String。"
+          },
+          {
+            "kind": "code",
+            "lang": "redis",
+            "text": "SET token:123 abc EX 600\nINCR article:views"
+          }
+        ]
+      },
+      {
+        "title": "详细介绍下 List",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "List 是有序的元素列表，可以从头部或尾部插入、删除元素，适用于任务列表或简单的消息队列。"
+          },
+          {
+            "kind": "code",
+            "lang": "redis",
+            "text": "RPUSH tasks task1 task2\nLPOP tasks"
+          }
+        ]
+      },
+      {
+        "title": "详细介绍下 Hash",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "Hash 可以理解为一个包含多个 field-value 的对象，适合保存商品、用户等结构化信息。只需要读取或修改其中某个字段时，不必获取整个对象。"
+          },
+          {
+            "kind": "code",
+            "lang": "redis",
+            "text": "HSET user:1 name Tom age 18\nHGET user:1 age"
+          }
+        ]
+      },
+      {
+        "title": "详细介绍下 Set",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "Set 是不重复的无序集合，支持成员判断、交集和并集。比如两个用户的好友列表分别放在两个 Set 中，求交集即可获得共同好友。"
+          },
+          {
+            "kind": "code",
+            "lang": "redis",
+            "text": "SADD friends:a tom jack\nSADD friends:b jack lucy\nSINTER friends:a friends:b"
+          }
+        ]
+      },
+      {
+        "title": "详细介绍下 ZSet",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "ZSet 同样保证成员唯一，但是每个成员关联一个 score，可以按分数排序并进行范围查询，适合排行榜或优先级队列。"
+          },
+          {
+            "kind": "table",
+            "headers": [
+              "集合",
+              "示例",
+              "依据"
+            ],
+            "rows": [
+              [
+                "Set",
+                "Alice、Bob",
+                "成员是否存在"
+              ],
+              [
+                "ZSet",
+                "Alice:100，Bob:80",
+                "成员分数及排名"
+              ]
+            ]
+          },
+          {
+            "kind": "code",
+            "lang": "redis",
+            "text": "ZADD ranking 100 alice 80 bob\nZREVRANGE ranking 0 9 WITHSCORES"
+          }
+        ]
+      },
+      {
+        "title": "详细介绍下 Bitmap",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "Bitmap 利用字符串中的二进制位存放状态，一个对象仅占一个 bit。例如三个用户中，第 0 和第 2 个用户已签到，第 1 个未签到，就可以用 101 表示。"
+          },
+          {
+            "kind": "table",
+            "headers": [
+              "位偏移",
+              "0",
+              "1",
+              "2"
+            ],
+            "rows": [
+              [
+                "二进制位",
+                "1",
+                "0",
+                "1"
+              ],
+              [
+                "签到状态",
+                "已签到",
+                "未签到",
+                "已签到"
+              ]
+            ]
+          },
+          {
+            "kind": "p",
+            "text": "对于一亿个连续编号用户，理论位空间约为 100,000,000 / 8 / 1024 / 1024 ≈ 11.92 MiB，远比逐个存储完整对象节省空间。"
+          },
+          {
+            "kind": "code",
+            "lang": "redis",
+            "text": "SETBIT signin:today 0 1\nSETBIT signin:today 2 1\nBITCOUNT signin:today"
+          }
+        ]
+      },
+      {
+        "title": "详细介绍下 HyperLogLog",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "HyperLogLog 用于近似统计不重复元素的数量，例如大型网站的 UV。它不保存所有用户 ID，而是通过哈希值的特征推算基数，因此空间开销很小。手册中的稠密结构使用 16384 个桶，每桶 6 bit，约 12 KiB，标准误差约 0.81%。"
+          },
+          {
+            "kind": "table",
+            "headers": [
+              "元素",
+              "哈希位串示意",
+              "前导零数"
+            ],
+            "rows": [
+              [
+                "userA",
+                "000100…",
+                "3"
+              ],
+              [
+                "userB",
+                "001010…",
+                "2"
+              ],
+              [
+                "userC",
+                "0000001…",
+                "6"
+              ]
+            ]
+          },
+          {
+            "kind": "p",
+            "text": "核心思路是把元素哈希为二进制，再分组记录各组的零位统计特征，最后综合估算基数。它提供近似数量，而不能取出具体成员。"
+          },
+          {
+            "kind": "flow",
+            "caption": "基数估算",
+            "nodes": [
+              [
+                "元素哈希",
+                "得到位串"
+              ],
+              [
+                "分桶",
+                "记录特征"
+              ],
+              [
+                "综合估算",
+                "近似去重数量"
+              ]
+            ]
+          },
+          {
+            "kind": "code",
+            "lang": "redis",
+            "text": "PFADD uv:today userA userB userA\nPFCOUNT uv:today\nPFCOUNT uv:today uv:yesterday"
+          }
+        ]
+      },
+      {
+        "title": "详细介绍下 GEO",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "GEO 用于存储经纬度，可以计算两个位置的距离或查找某个范围内的商家。底层使用 ZSet，通过 Geohash 将经纬度编码成 score。查询附近商家时，先通过编码范围获得候选位置，再计算球面距离进行筛选。"
+          },
+          {
+            "kind": "flow",
+            "caption": "附近商家查询",
+            "nodes": [
+              [
+                "经纬度",
+                "Geohash 编码"
+              ],
+              [
+                "ZSet",
+                "范围查询候选"
+              ],
+              [
+                "距离计算",
+                "筛选符合半径的位置"
+              ]
+            ]
+          },
+          {
+            "kind": "code",
+            "lang": "redis",
+            "text": "GEOADD shops:geo 116.40 39.90 shop1\nGEOADD shops:geo 116.41 39.91 shop2\nGEODIST shops:geo shop1 shop2 km\nGEORADIUS shops:geo 116.40 39.90 5 km WITHDIST"
+          }
+        ]
+      },
+      {
+        "title": "为什么使用 Hash 而不是 String 序列化存储？",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "主要区别在于读写粒度。如果使用 Hash，可以直接修改对象中的某个字段；如果将整个对象序列化为 String，修改字段时通常要把完整对象取出，反序列化，修改，再重新序列化写回。"
+          },
+          {
+            "kind": "code",
+            "lang": "java",
+            "text": "// Hash：直接修改字段\njedis.hset(\"user:1\", \"age\", \"19\");\n\n// String：读完整对象，修改，写回\nString json = jedis.get(\"user:1\");\nUser user = JSON.parseObject(json, User.class);\nuser.setAge(19);\njedis.set(\"user:1\", JSON.toJSONString(user));"
+          },
+          {
+            "kind": "table",
+            "headers": [
+              "维度",
+              "Hash",
+              "String 序列化"
+            ],
+            "rows": [
+              [
+                "读写粒度",
+                "字段级",
+                "整个对象"
+              ],
+              [
+                "修改单字段",
+                "直接 HSET",
+                "读取和重新写入"
+              ],
+              [
+                "适用场景",
+                "频繁操作个别属性",
+                "整体读写对象"
+              ]
+            ]
+          },
+          {
+            "kind": "p",
+            "text": "所以如果业务经常局部修改用户属性，我会优先考虑 Hash；如果总是整体读取或替换对象，String 也可以满足需求。"
+          }
+        ]
+      }
+    ]
+  },
+  "framework": {
+    "overall": "分类式表达 + 对比选型",
+    "diagrams": [
+      {
+        "kind": "branch",
+        "root": "Redis 的数据类型",
+        "nodes": [
+          {
+            "label": "五种基本类型",
+            "detail": "String、List、Hash、Set、ZSet"
+          },
+          {
+            "label": "三种扩展功能",
+            "detail": "Bitmap、HyperLogLog、GEO"
+          }
+        ]
+      },
+      {
+        "kind": "chain",
+        "caption": "介绍某一种数据类型时",
+        "nodes": [
+          {
+            "label": "类型定义",
+            "detail": ""
+          },
+          {
+            "label": "核心特点",
+            "detail": ""
+          },
+          {
+            "label": "应用场景",
+            "detail": ""
+          }
+        ]
+      },
+      {
+        "kind": "branch",
+        "root": "Hash 与 String 如何选择？",
+        "nodes": [
+          {
+            "label": "Hash",
+            "detail": "字段级读写"
+          },
+          {
+            "label": "String",
+            "detail": "整个对象读写"
+          }
+        ],
+        "caption": "选型追问：从读写粒度切入"
+      }
+    ],
+    "training": "先分类，再逐类解释，最后对比选型。",
+    "explanation": [
+      "当问题涉及多个知识点时，先建立大分类，避免把八种类型混在一起背诵。",
+      "如果追问两种类型如何选择，从相同维度比较，并根据业务需求给出理由。"
+    ],
+    "general": "类别 → 特征 → 场景；需求 → 对比 → 选择"
+  },
+  "keywords": [
+    {
+      "label": "五种基本类型",
+      "keywords": [
+        "String：缓存 / 计数",
+        "List：有序可重复",
+        "Hash：对象字段",
+        "Set：无序去重",
+        "ZSet：score 排名"
+      ]
+    },
+    {
+      "label": "其他功能与类型",
+      "keywords": [
+        "Bitmap：位状态",
+        "HLL：近似 UV",
+        "GEO：地理位置"
+      ]
+    },
+    {
+      "label": "选型比较",
+      "keywords": [
+        "String：整体读写",
+        "Hash：字段级读写"
+      ]
+    }
+  ],
+  "memory": {
+    "framework": "五种基本类型 + 三种扩展功能 + Hash / String 选型。",
+    "items": [
+      [
+        "String",
+        "字符串、数字、二进制；缓存、验证码、计数（手册介绍最大 512 MB）。"
+      ],
+      [
+        "List",
+        "有序可重复、两端操作；简单队列。"
+      ],
+      [
+        "Hash",
+        "field-value、字段级读写；用户或商品属性。"
+      ],
+      [
+        "Set",
+        "无序且唯一、交并集；去重、共同好友。"
+      ],
+      [
+        "ZSet",
+        "成员唯一、score 排序；排行榜。"
+      ],
+      [
+        "Bitmap",
+        "一个 bit 表示状态；签到、活跃状态统计。"
+      ],
+      [
+        "HyperLogLog",
+        "近似去重计数；UV，约 12 KiB、标准误差约 0.81%。"
+      ],
+      [
+        "GEO",
+        "基于 ZSet + Geohash；经纬度、距离、附近位置。"
+      ]
+    ],
+    "followups": [
+      [
+        "Hash 与 String",
+        "频繁修改单个字段选 Hash；整体读取或替换对象可选 String。"
+      ]
+    ],
+    "mnemonic": "字符串、列表、哈希、集合、有序集合；位图、基数、地理位置。",
+    "related": "第 2 题学习业务场景，第 3 题学习类型的特点和选型，第 8 题学习具体操作命令，三题形成“场景 → 类型 → 命令”的知识链。"
+  },
+  "recall": {
+    "prompt": "介绍 Redis 的五种经典基本类型及三种扩展功能，并解释何时选 Hash 而非 String 对象。",
+    "checks": [
+      "五种基本类型特征",
+      "Bitmap/HLL/GEO",
+      "Hash 与 String 的读写粒度"
+    ]
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "status": "pending",
+  "starred": false,
+  "meta": {
+    "id": "redis-035",
+    "number": 35,
+    "chapter": "缓存设计",
+    "title": "怎么处理大 Key 呢？",
+    "type": "",
+    "method": "",
+    "source": "《面渣逆袭 Redis 篇 V2.0》第 156 页",
+    "mnemonic": ""
+  },
+  "understanding": {
+    "method": "",
+    "sections": []
+  },
+  "framework": {
+    "overall": "",
+    "diagrams": [],
+    "training": "",
+    "explanation": [],
+    "general": ""
+  },
+  "keywords": [],
+  "memory": {
+    "framework": "",
+    "items": [],
+    "followups": [],
+    "mnemonic": "",
+    "related": ""
+  },
+  "recall": {
+    "prompt": "",
+    "checks": []
+  }
+}

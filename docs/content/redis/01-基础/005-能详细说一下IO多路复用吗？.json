@@ -1,0 +1,362 @@
+{
+  "status": "ready",
+  "starred": false,
+  "meta": {
+    "id": "redis-005",
+    "number": 5,
+    "chapter": "基础知识",
+    "title": "能详细说一下 IO 多路复用吗？",
+    "type": "原理分析题 + 对比分析题",
+    "method": "定义 → 工作原理 → 实现方式 → 区别对比。",
+    "source": "《面渣逆袭 Redis 篇 V2.0》第 34–41 页",
+    "answers": [
+      {
+        "title": "基本定义",
+        "text": "IO 多路复用使一个线程可以同时等待多个文件描述符（FD）就绪。操作系统通知应用某些 socket 可读或可写，应用再执行实际读写。无需为每个连接设置独立线程。"
+      },
+      {
+        "title": "阻塞 IO 与多路复用",
+        "text": "单线程逐个阻塞读取时，第一个连接没数据就可能卡住；多路复用集中等待多个连接，处理先就绪的事件。这不是同时执行所有命令，也不是自动完成数据读写。"
+      },
+      {
+        "title": "select 与 poll",
+        "text": "select 以位图表示关注的文件描述符，常见 FD_SETSIZE 为 1024，每次调用提交集合并检查就绪项。poll 改为 pollfd 数组，不受 select 固定集合大小限制，但仍需每次传入并扫描。"
+      },
+      {
+        "title": "epoll",
+        "text": "Linux 的 epoll 通过 epoll_ctl 注册兴趣事件，epoll_wait 返回就绪事件，不必每次提交或扫描全部 FD。仍有系统调用和结果复制，适合连接多而活跃比例低的场景，数量受系统资源限制。"
+      },
+      {
+        "title": "其他机制",
+        "text": "kqueue 用于 BSD/macOS 的事件通知。Windows IOCP 是异步完成通知机制，和 epoll 的就绪通知不同。"
+      }
+    ],
+    "mnemonic": "select 用位图，poll 用数组，epoll 看就绪。",
+    "demo": "io"
+  },
+  "understanding": {
+    "method": "原理分析题 + 对比分析题。按照“定义 → 工作原理 → 实现方式 → 区别对比 → 实际例子”展开；对 select、poll、epoll 使用相同的比较维度，避免分别背诵零散定义。",
+    "sections": [
+      {
+        "title": "什么是 IO 多路复用？",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "IO 多路复用是一种让单个线程能够同时等待多个文件描述符就绪的技术。这里的多路指多个 IO 连接，复用指同一个线程可以负责这些连接。应用将关注的 socket 交给操作系统，系统通知哪些连接具备读写条件，应用再处理实际的数据读写。"
+          },
+          {
+            "kind": "flow",
+            "caption": "工作原理",
+            "nodes": [
+              [
+                "多个客户端",
+                "A / B / C"
+              ],
+              [
+                "多路复用机制",
+                "集中等待就绪事件"
+              ],
+              [
+                "事件处理器",
+                "谁就绪就处理谁"
+              ]
+            ]
+          },
+          {
+            "kind": "p",
+            "text": "可以把它理解为老师在讲台等待学生举手。如果 A 还没写完，但 B、C 已经举手，老师可以先检查 B、C 的答案，而不需要一个个等待。"
+          }
+        ]
+      },
+      {
+        "title": "阻塞 IO 和 IO 多路复用的区别？",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "如果使用单线程阻塞 IO，按 A、B、C 的顺序调用读取操作，一旦 A 没有准备好数据，线程就会等待，后面的 B 和 C 即使有数据也无法及时处理。为每个连接单独创建线程虽然能够并发，但连接数量上升时会带来线程资源和切换开销。"
+          },
+          {
+            "kind": "table",
+            "headers": [
+              "维度",
+              "逐个阻塞读取",
+              "IO 多路复用"
+            ],
+            "rows": [
+              [
+                "等待方式",
+                "某个连接未就绪就等待",
+                "统一等待多个连接"
+              ],
+              [
+                "处理顺序",
+                "受指定读顺序限制",
+                "优先处理已就绪连接"
+              ],
+              [
+                "资源开销",
+                "一连接一线程时较高",
+                "少量线程管理多个连接"
+              ]
+            ]
+          },
+          {
+            "kind": "p",
+            "text": "多路复用解决的是高效等待多个连接的问题，不代表多个 Redis 命令会同时执行，也不代表系统已经替应用完成读写。"
+          }
+        ]
+      },
+      {
+        "title": "select 和 poll 的原理",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "select 将描述符集合用位图表示，每次调用时将集合提交给内核，由内核检查哪些 FD 就绪，返回后应用再检查对应位。其集合大小通常受 FD_SETSIZE 限制，常见为 1024。"
+          },
+          {
+            "kind": "code",
+            "lang": "c",
+            "text": "fd_set readfds;\nFD_ZERO(&readfds);\nFD_SET(sockfd, &readfds);\nselect(sockfd + 1, &readfds, NULL, NULL, NULL);\nif (FD_ISSET(sockfd, &readfds)) {\n    // 处理读事件\n}"
+          },
+          {
+            "kind": "p",
+            "text": "poll 改用 pollfd 数组来描述关注的 FD 和事件，因此不再受到 select 固定大小位图的限制，但仍需在每次调用时提交描述符数组，并线性检查就绪项。"
+          },
+          {
+            "kind": "code",
+            "lang": "c",
+            "text": "struct pollfd fds[1];\nfds[0].fd = sockfd;\nfds[0].events = POLLIN;\npoll(fds, 1, -1);\nif (fds[0].revents & POLLIN) {\n    // 处理读事件\n}"
+          }
+        ]
+      },
+      {
+        "title": "epoll 的原理",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "epoll 是 Linux 下的事件通知机制。它不要求每次等待时重新提交全部关注的 FD，而是提前通过 epoll_ctl 注册。内核维护注册结构（手册介绍红黑树）与就绪列表；发生事件时对应 FD 进入就绪列表，应用调用 epoll_wait 获取就绪事件。"
+          },
+          {
+            "kind": "flow",
+            "caption": "epoll 的三个步骤",
+            "nodes": [
+              [
+                "epoll_create",
+                "创建实例"
+              ],
+              [
+                "epoll_ctl",
+                "注册关注的 FD"
+              ],
+              [
+                "epoll_wait",
+                "获取就绪列表"
+              ]
+            ]
+          },
+          {
+            "kind": "code",
+            "lang": "c",
+            "text": "int epfd = epoll_create(1);\nstruct epoll_event ev, events[MAX_EVENTS];\nev.events = EPOLLIN;\nev.data.fd = sockfd;\nepoll_ctl(epfd, EPOLL_CTL_ADD, sockfd, &ev);\nwhile (1) {\n    int n = epoll_wait(epfd, events, MAX_EVENTS, -1);\n    for (int i = 0; i < n; i++) {\n        // 处理 events[i]\n    }\n}"
+          },
+          {
+            "kind": "p",
+            "text": "当存在大量长连接但只有少数连接活跃时，这种设计可以避免每次遍历所有连接的开销。epoll 支持水平和边缘触发；并非完全没有系统调用、结果复制或资源上限。"
+          }
+        ]
+      },
+      {
+        "title": "select、poll、epoll、kqueue 与 IOCP 的区别？",
+        "blocks": [
+          {
+            "kind": "table",
+            "headers": [
+              "机制",
+              "主要系统",
+              "核心结构 / 模式",
+              "特点"
+            ],
+            "rows": [
+              [
+                "select",
+                "多平台",
+                "位图",
+                "集合大小有限、每次遍历"
+              ],
+              [
+                "poll",
+                "Unix 等",
+                "pollfd 数组",
+                "不受固定集合大小限制、仍需扫描"
+              ],
+              [
+                "epoll",
+                "Linux",
+                "注册结构 + 就绪列表",
+                "取得就绪事件"
+              ],
+              [
+                "kqueue",
+                "BSD / macOS",
+                "事件队列",
+                "类似事件通知模型"
+              ],
+              [
+                "IOCP",
+                "Windows",
+                "完成端口",
+                "通知异步 IO 已完成"
+              ]
+            ]
+          },
+          {
+            "kind": "p",
+            "text": "前三种的核心区别是每次如何传递关注集合，以及如何找到已经就绪的 FD。select 和 poll 每次提交集合并扫描；epoll 提前注册，通过就绪列表返回事件。Redis 可利用平台对应的事件机制高效处理客户端连接。"
+          }
+        ]
+      }
+    ]
+  },
+  "framework": {
+    "overall": "定义—机制—对比—举例",
+    "diagrams": [
+      {
+        "kind": "ladder",
+        "nodes": [
+          {
+            "label": "基本定义",
+            "detail": "一个线程等待多个 FD 就绪"
+          },
+          {
+            "label": "工作原理",
+            "detail": "集中监听 → 就绪通知 → 实际读写"
+          },
+          {
+            "label": "实现方式",
+            "detail": "select、poll、epoll、kqueue、IOCP"
+          },
+          {
+            "label": "区别对比",
+            "detail": "集合结构、数量限制、获取就绪事件方式"
+          },
+          {
+            "label": "实际例子",
+            "detail": "老师等待举手 vs 逐个等待；Redis 事件模型"
+          }
+        ]
+      },
+      {
+        "kind": "branch",
+        "root": "对比三种常见实现",
+        "nodes": [
+          {
+            "label": "select",
+            "detail": "位图、扫描"
+          },
+          {
+            "label": "poll",
+            "detail": "数组、扫描"
+          },
+          {
+            "label": "epoll",
+            "detail": "注册、就绪列表"
+          }
+        ],
+        "caption": "实现原理对比：保持相同维度"
+      }
+    ],
+    "training": "解释原理时先讲抽象机制，再对比实现。",
+    "explanation": [
+      "先回答是什么、如何工作，再讲不同实现是怎样完成同一件事的。",
+      "对比 select、poll、epoll 时，统一从监听集合如何维护、如何发现就绪事件和资源限制等维度展开。用例子帮助解释，而不是用例子替代原理。"
+    ],
+    "general": "定义 → 原理 → 实现 → 对比 → 举例"
+  },
+  "keywords": [
+    {
+      "label": "基本定义",
+      "keywords": [
+        "一个线程",
+        "多个 FD",
+        "通知就绪事件"
+      ]
+    },
+    {
+      "label": "select",
+      "keywords": [
+        "位图",
+        "固定集合限制",
+        "遍历集合"
+      ]
+    },
+    {
+      "label": "poll",
+      "keywords": [
+        "数组",
+        "无 select 式上限",
+        "遍历集合"
+      ]
+    },
+    {
+      "label": "epoll",
+      "keywords": [
+        "提前注册",
+        "就绪列表",
+        "获取就绪事件"
+      ]
+    },
+    {
+      "label": "其他",
+      "keywords": [
+        "kqueue",
+        "IOCP：完成通知"
+      ]
+    }
+  ],
+  "memory": {
+    "framework": "定义 → 原理 → 实现 → 对比 → 举例。",
+    "items": [
+      [
+        "定义",
+        "一个线程集中等待多个 FD 的就绪事件。"
+      ],
+      [
+        "原理",
+        "注册或提交关注的连接 → 内核报告就绪 → 应用处理实际读写；不同于逐个阻塞等待。"
+      ],
+      [
+        "select",
+        "位图；集合大小有限（常见 1024）；每次提交、遍历。"
+      ],
+      [
+        "poll",
+        "pollfd 数组；不受 select 固定位图限制；仍需提交、遍历。"
+      ],
+      [
+        "epoll",
+        "epoll_ctl 提前注册；注册结构（红黑树）+ 就绪列表；epoll_wait 获取就绪事件。"
+      ],
+      [
+        "其他实现",
+        "kqueue：BSD / macOS 事件队列；IOCP：Windows 异步 IO 完成通知。"
+      ],
+      [
+        "举例",
+        "老师等待学生举手，优先处理已就绪连接，而不是逐个等待。"
+      ]
+    ],
+    "mnemonic": "select 用位图，poll 用数组，epoll 看就绪。",
+    "related": "第 4 题中高效 IO 的原因，在本题展开为具体机制；第 6 题解释单线程为何能处理大量连接，第 7 题进一步区分 IO 处理与命令执行。"
+  },
+  "recall": {
+    "prompt": "解释 IO 多路复用，并从数据结构、数量限制和获取就绪事件的方式对比 select、poll 与 epoll。",
+    "checks": [
+      "一个线程多个 FD",
+      "阻塞与就绪的区别",
+      "select 位图",
+      "poll 数组",
+      "epoll 注册与就绪列表",
+      "IOCP 完成通知"
+    ]
+  }
+}

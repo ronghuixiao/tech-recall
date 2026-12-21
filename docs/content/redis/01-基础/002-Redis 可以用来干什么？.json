@@ -1,0 +1,279 @@
+{
+  "status": "ready",
+  "starred": false,
+  "meta": {
+    "id": "redis-002",
+    "number": 2,
+    "chapter": "基础知识",
+    "title": "Redis 可以用来干什么？",
+    "type": "分类列举题",
+    "method": "先总述四类用途，再按应用场景 → 实现方式 → 解决问题展开。",
+    "source": "《面渣逆袭 Redis 篇 V2.0》第 12–16 页",
+    "answers": [
+      {
+        "title": "缓存",
+        "text": "将高频访问的商品、文章、用户信息等放入 Redis，设置合理 TTL，减少直接访问数据库的次数，提高响应速度。TTL 只限制旧值可能存在的时长，不能单独保证一致性。"
+      },
+      {
+        "title": "排行榜",
+        "text": "通过 ZSet 保存成员与 score，按分数排序并取前 N 名，例如积分榜、热搜榜。"
+      },
+      {
+        "title": "分布式锁",
+        "text": "采用 SET key token NX PX ttl 原子加锁，配合唯一 token、过期时间和 Lua 安全释放，必要时使用 Redisson 续期。用于协调共享资源访问，但需考虑超时及故障风险。"
+      },
+      {
+        "title": "接口限流",
+        "text": "利用 Redis 与 Lua 实现令牌桶：按一定速率补充令牌，请求拿到令牌才执行，从而限制平均请求速率并允许有限突发。"
+      }
+    ],
+    "mnemonic": "缓存 → 排行榜 → 分布式锁 → 接口限流"
+  },
+  "understanding": {
+    "method": "分类列举题。按照“应用场景 → 实现方式 → 解决问题”的固定结构，从缓存、排行榜、分布式锁和接口限流四个方面依次展开。",
+    "sections": [
+      {
+        "title": "缓存",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "首先是缓存。对于文章详情、商品信息和用户信息等高频访问数据，可以把查询结果放到 Redis 中，并设置合理的过期时间。之后的读请求直接访问 Redis，缓存未命中才访问数据库并回填。这样可以减少数据库查询次数，提高响应速度。"
+          },
+          {
+            "kind": "flow",
+            "caption": "缓存未命中的工作链路",
+            "nodes": [
+              [
+                "读请求",
+                "查询 Redis"
+              ],
+              [
+                "未命中",
+                "查数据库"
+              ],
+              [
+                "查询成功",
+                "回填并返回"
+              ]
+            ]
+          },
+          {
+            "kind": "note",
+            "text": "过期时间可以限制旧缓存保留的时间，并非单独就能保证缓存与数据库完全一致。"
+          }
+        ]
+      },
+      {
+        "title": "排行榜",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "其次是排行榜。Redis 的有序集合 ZSet 可以维护成员和分数，按照 score 排序，因此非常适合积分榜、热搜榜和活跃榜。业务发生变化时更新对应成员的分数，需要展示时只取排名靠前的 N 个成员。"
+          },
+          {
+            "kind": "code",
+            "lang": "redis",
+            "text": "ZADD ranking 100 alice 80 bob\nZINCRBY ranking 20 bob\nZREVRANGE ranking 0 9 WITHSCORES"
+          },
+          {
+            "kind": "table",
+            "headers": [
+              "成员",
+              "分数"
+            ],
+            "rows": [
+              [
+                "alice",
+                "100"
+              ],
+              [
+                "bob",
+                "100"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "title": "分布式锁",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "第三个场景是分布式锁。当多个服务实例可能同时操作共享资源时，可以使用 Redis 的条件写入，使同一时刻只有成功获取锁的客户端进入临界区。加锁时要同时设置过期时间，防止客户端异常退出后锁一直无法释放。任务可能超时的场景，可以使用 Redisson 的续期机制。"
+          },
+          {
+            "kind": "code",
+            "lang": "redis",
+            "text": "SET lock:article:1 unique_token NX EX 30"
+          },
+          {
+            "kind": "p",
+            "text": "NX 表示键不存在时才允许写入，EX 表示锁的存活时间。释放时应比较唯一标识，确认锁属于自己再删除；这两步应原子执行。这样既能实现互斥，也可以降低误删其他客户端锁的风险。"
+          }
+        ]
+      },
+      {
+        "title": "接口限流",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "最后是接口限流。秒杀等场景下，如果请求量突然增加，可以通过 Redis 与 Lua 脚本实现令牌桶。桶中有一定数量的令牌，系统以固定速率补充令牌；每个请求进入时尝试获取一个，拿到令牌才放行，否则拒绝。"
+          },
+          {
+            "kind": "flow",
+            "caption": "令牌桶算法",
+            "nodes": [
+              [
+                "按速率补充",
+                "最大容量限制"
+              ],
+              [
+                "请求到达",
+                "尝试取一个令牌"
+              ],
+              [
+                "有令牌 / 无令牌",
+                "放行 / 限流"
+              ]
+            ]
+          },
+          {
+            "kind": "p",
+            "text": "手册使用 Hash 保存剩余令牌与上次更新时间。Lua 将补充令牌、判断是否放行以及更新状态组合为一次执行，避免多个请求同时消耗同一份令牌。"
+          },
+          {
+            "kind": "code",
+            "lang": "lua",
+            "text": "local capacity = tonumber(ARGV[1])\nlocal rate = tonumber(ARGV[2])\nlocal now = tonumber(ARGV[3])\nlocal state = redis.call('HMGET', KEYS[1], 'tokens', 'timestamp')\nlocal tokens = tonumber(state[1]) or capacity\nlocal last = tonumber(state[2]) or now\ntokens = math.min(capacity, tokens + math.max(0, now-last)*rate)\nlocal allowed = 0\nif tokens >= 1 then\n  tokens = tokens - 1\n  allowed = 1\nend\nredis.call('HSET', KEYS[1], 'tokens', tokens, 'timestamp', now)\nredis.call('EXPIRE', KEYS[1], 3600)\nreturn allowed"
+          },
+          {
+            "kind": "code",
+            "lang": "java",
+            "text": "// 示例：桶容量 10，每秒补充 2 个令牌\nString key = \"token_bucket:user:123\";\nString now = String.valueOf(System.currentTimeMillis() / 1000);\nObject allowed = jedis.eval(luaScript, 1, key, \"10\", \"2\", now);"
+          },
+          {
+            "kind": "p",
+            "text": "令牌桶限制的是长期请求速率，并允许桶内现有令牌带来的短暂突发。"
+          }
+        ]
+      }
+    ]
+  },
+  "framework": {
+    "overall": "分类式表达（总分结构）",
+    "diagrams": [
+      {
+        "kind": "branch",
+        "root": "Redis 的应用场景",
+        "nodes": [
+          {
+            "label": "缓存",
+            "detail": "降低数据库访问压力"
+          },
+          {
+            "label": "排行榜",
+            "detail": "按分数排序"
+          },
+          {
+            "label": "分布式锁",
+            "detail": "协调共享资源"
+          },
+          {
+            "label": "接口限流",
+            "detail": "控制请求速率"
+          }
+        ]
+      },
+      {
+        "kind": "chain",
+        "caption": "详细介绍一个应用时",
+        "nodes": [
+          {
+            "label": "应用场景",
+            "detail": ""
+          },
+          {
+            "label": "实现方式",
+            "detail": ""
+          },
+          {
+            "label": "解决的问题",
+            "detail": ""
+          }
+        ]
+      }
+    ],
+    "training": "分类列举 + 相同维度展开。",
+    "explanation": [
+      "先概括有哪些应用，再逐类讲清楚使用场景、实现方式和作用，而不是只报技术名词。",
+      "每一类采用同样的表达结构，例如“对于……场景，可以使用……实现，从而解决……问题”。"
+    ],
+    "general": "总述分类 → 逐类说明：场景 → 实现 → 作用"
+  },
+  "keywords": [
+    {
+      "label": "缓存",
+      "keywords": [
+        "热点数据",
+        "合理 TTL",
+        "减轻数据库压力"
+      ]
+    },
+    {
+      "label": "排行榜",
+      "keywords": [
+        "ZSet",
+        "score 排序",
+        "TOP N"
+      ]
+    },
+    {
+      "label": "分布式锁",
+      "keywords": [
+        "SET NX PX",
+        "唯一 token、续期",
+        "互斥访问"
+      ]
+    },
+    {
+      "label": "接口限流",
+      "keywords": [
+        "Redis + Lua",
+        "令牌桶",
+        "控制请求流量"
+      ]
+    }
+  ],
+  "memory": {
+    "framework": "四类应用：缓存、排行榜、分布式锁、接口限流。",
+    "items": [
+      [
+        "缓存",
+        "热点数据 + TTL；命中直接返回，未命中查询数据库并回填。"
+      ],
+      [
+        "排行榜",
+        "ZSet 通过 score 排序，取 TOP N。"
+      ],
+      [
+        "分布式锁",
+        "SET NX EX/PX 原子加锁；唯一 token + Lua 校验释放，必要时续期。"
+      ],
+      [
+        "接口限流",
+        "Redis + Lua 令牌桶；定速补充，拿到令牌才放行。"
+      ]
+    ],
+    "mnemonic": "缓存减压、排行排序、锁做互斥、令牌控流。",
+    "related": "第 1 题回答项目中如何使用 Redis；第 3 题解释为什么选择对应的数据类型；第 8 题补充 SET、ZSet 等具体操作命令。"
+  },
+  "recall": {
+    "prompt": "Redis 的主要应用场景有哪些？请分别说明实现方式和作用。",
+    "checks": [
+      "缓存与 TTL",
+      "ZSet 与 score",
+      "原子加锁",
+      "Lua 和令牌桶"
+    ]
+  }
+}

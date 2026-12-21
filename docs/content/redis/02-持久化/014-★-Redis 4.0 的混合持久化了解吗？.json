@@ -1,0 +1,360 @@
+{
+  "status": "ready",
+  "starred": true,
+  "meta": {
+    "id": "redis-014",
+    "number": 14,
+    "chapter": "持久化",
+    "title": "Redis 4.0 的混合持久化了解吗？",
+    "type": "原理流程题 + 配置实践题",
+    "method": "按痛点、文件组成、重写与恢复流程、配置示例、适用边界组织回答，再区分经典格式与 Redis 7 多段 AOF。",
+    "source": "《面渣逆袭 Redis 篇 V2.0》第 68–70 页",
+    "mnemonic": "重写先快照，后续记增量；恢复先基础，再把命令放；混合提速度，刷盘管风险。"
+  },
+  "understanding": {
+    "method": "原理流程题 + 配置实践题。按“为什么需要 → 如何生成 → 如何恢复 → 如何配置 → 风险与版本边界”回答，用同一个基础加增量模型串起全过程。",
+    "sections": [
+      {
+        "title": "混合持久化解决什么问题？",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "Redis 4.0 引入的混合持久化，把 RDB 快速加载基础数据的优势与 AOF 记录后续写操作的能力结合起来。它主要改善纯命令日志在数据量较大时恢复较慢的问题，同时保留 AOF 的增量记录能力。"
+          },
+          {
+            "kind": "note",
+            "text": "同时启用独立 RDB 和 AOF 在此前就可以做到。混合持久化的关键是 AOF 基础数据采用 RDB 格式，并不是从 4.0 开始才能同时启用两种持久化。"
+          }
+        ]
+      },
+      {
+        "title": "经典混合 AOF 如何生成？",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "在经典单文件模型中，开启 aof-use-rdb-preamble 后，AOF 重写的子进程先把内存中的基础数据写成 RDB 格式，放在新 AOF 的开头。主进程继续处理写请求并记录增量，完成后将增量命令补到新文件中，再切换到完整的新 AOF。"
+          },
+          {
+            "kind": "flow",
+            "caption": "经典混合 AOF 的组成",
+            "nodes": [
+              [
+                "fork 时刻",
+                "基础数据视图"
+              ],
+              [
+                "RDB 前缀",
+                "保存基础状态"
+              ],
+              [
+                "AOF 后缀",
+                "记录增量写命令"
+              ],
+              [
+                "切换新文件",
+                "后续继续追加"
+              ]
+            ]
+          },
+          {
+            "kind": "p",
+            "text": "可以把它理解为“RDB 格式的基础状态 + AOF 格式的增量命令”。配置控制重写时生成的基础格式，不会在修改配置的一瞬间把现有日志全部转换完毕。"
+          }
+        ]
+      },
+      {
+        "title": "重启时如何恢复？",
+        "blocks": [
+          {
+            "kind": "flow",
+            "caption": "混合 AOF 加载顺序",
+            "nodes": [
+              [
+                "识别格式",
+                "读取有效 AOF"
+              ],
+              [
+                "加载 RDB 部分",
+                "快速还原基础状态"
+              ],
+              [
+                "重放 AOF 部分",
+                "补齐后续增量"
+              ],
+              [
+                "完成恢复",
+                "得到有效日志对应状态"
+              ]
+            ]
+          },
+          {
+            "kind": "p",
+            "text": "假设基础状态是 count = 100，后续有两条 INCR count。加载基础部分后得到 100，再顺序执行两次自增，最终为 102。这里的 RDB 基础部分属于混合 AOF，不是另行加载一份独立 dump.rdb 后再重放完整日志。"
+          },
+          {
+            "kind": "note",
+            "text": "混合持久化缩短恢复时间，并不消除未刷盘窗口。能保留多少近期写入，仍由 appendfsync、实际磁盘同步和故障情况决定。"
+          }
+        ]
+      },
+      {
+        "title": "如何配置常用方案？",
+        "blocks": [
+          {
+            "kind": "code",
+            "lang": "redis.conf（示例，按业务和版本调整）",
+            "text": "appendonly yes\naof-use-rdb-preamble yes\nappendfsync everysec\n\nauto-aof-rewrite-percentage 100\nauto-aof-rewrite-min-size 64mb\n\n# 可选：另行保留独立 RDB 快照\nsave 900 1\nsave 300 10\nsave 60 10000"
+          },
+          {
+            "kind": "p",
+            "text": "前三项分别开启 AOF、启用 RDB 基础格式、选择每秒同步的折中策略。两个重写阈值要同时满足：文件至少达到指定大小，且相较基准大小增长达到指定比例。save 配置控制独立 RDB 快照，不是开启混合格式的必要条件。"
+          },
+          {
+            "kind": "table",
+            "headers": [
+              "场景",
+              "配置思路",
+              "注意点"
+            ],
+            "rows": [
+              [
+                "一般需要持久化的场景",
+                "混合 AOF + everysec，按需保留 RDB 备份",
+                "验证恢复时长、空间和未落盘风险"
+              ],
+              [
+                "可重建的纯缓存",
+                "appendonly no，按需使用 RDB 或关闭持久化",
+                "评估预热与回源压力"
+              ],
+              [
+                "更关注持久性的场景",
+                "评估 appendfsync always 和备份策略",
+                "压测同步延迟，不能只靠 Redis 承载所有一致性要求"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "title": "性能相关参数如何取舍？",
+        "blocks": [
+          {
+            "kind": "code",
+            "lang": "redis.conf（重视数据保留时的示例）",
+            "text": "no-appendfsync-on-rewrite no\nrdb-save-incremental-fsync yes"
+          },
+          {
+            "kind": "p",
+            "text": "no-appendfsync-on-rewrite yes 会在后台保存或重写期间暂缓 AOF 的 fsync，可能减轻 IO 竞争，也可能显著扩大丢失窗口。因此不能仅因高并发就一律开启，应根据可靠性要求与实测决定。上面的 no 表示不因后台任务而主动跳过同步策略。"
+          },
+          {
+            "kind": "p",
+            "text": "rdb-save-incremental-fsync yes 让 RDB 写入过程中分批同步，减少集中刷盘带来的 IO 冲击。这里的“增量”指分批 fsync，生成的仍是完整快照，并不是只保存变化数据的增量 RDB。"
+          }
+        ]
+      },
+      {
+        "title": "Redis 7 的版本边界",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "Redis 7 起采用多段 AOF：base 保存基础状态，可以是 RDB 或 AOF 格式；incr 文件保存增量；manifest 跟踪有效文件集合。因此“一个文件里 RDB 前缀加 AOF 后缀”适用于经典模型，不能直接当成 Redis 7 的物理文件布局。"
+          },
+          {
+            "kind": "p",
+            "text": "两种模型的共同点都是先恢复基础状态，再应用增量；混合格式、独立快照备份与刷盘可靠性这三个问题，应分别说明。"
+          }
+        ]
+      }
+    ]
+  },
+  "framework": {
+    "overall": "原理流程式表达：痛点引出设计，结构串起生成与恢复",
+    "diagrams": [
+      {
+        "kind": "branch",
+        "root": "混合持久化目标",
+        "nodes": [
+          {
+            "label": "RDB 基础",
+            "detail": "快速加载大部分数据"
+          },
+          {
+            "label": "AOF 增量",
+            "detail": "补齐基础之后的修改"
+          }
+        ]
+      },
+      {
+        "kind": "chain",
+        "caption": "经典生成过程",
+        "nodes": [
+          {
+            "label": "fork 视图",
+            "detail": ""
+          },
+          {
+            "label": "写 RDB 前缀",
+            "detail": ""
+          },
+          {
+            "label": "补 AOF 增量",
+            "detail": ""
+          },
+          {
+            "label": "切换新文件",
+            "detail": ""
+          }
+        ]
+      },
+      {
+        "kind": "chain",
+        "caption": "恢复过程",
+        "nodes": [
+          {
+            "label": "读取有效 AOF",
+            "detail": ""
+          },
+          {
+            "label": "加载基础",
+            "detail": ""
+          },
+          {
+            "label": "重放增量",
+            "detail": ""
+          },
+          {
+            "label": "核验状态",
+            "detail": ""
+          }
+        ]
+      },
+      {
+        "kind": "ladder",
+        "nodes": [
+          {
+            "label": "开启格式",
+            "detail": "appendonly yes + aof-use-rdb-preamble yes"
+          },
+          {
+            "label": "可靠性",
+            "detail": "appendfsync；重写时是否跳过同步"
+          },
+          {
+            "label": "资源控制",
+            "detail": "重写阈值、分批 fsync、备份空间"
+          },
+          {
+            "label": "版本边界",
+            "detail": "经典单文件 ↔ Redis 7 base / incr / manifest"
+          }
+        ]
+      }
+    ],
+    "training": "用“基础状态 + 后续增量”统一解释文件结构与恢复。",
+    "explanation": [
+      "先解释为什么纯命令日志恢复可能慢，再讲混合格式如何减少这部分成本。",
+      "配置要对应目标：混合格式改善加载，fsync 决定同步取舍，独立备份负责回溯；三者不能混成一个保证。"
+    ],
+    "general": "痛点 → 结构 → 生成 → 恢复 → 配置与边界"
+  },
+  "keywords": [
+    {
+      "label": "设计目标",
+      "keywords": [
+        "RDB 加载快",
+        "AOF 保留增量",
+        "缩短恢复时间"
+      ]
+    },
+    {
+      "label": "经典文件结构",
+      "keywords": [
+        "RDB 前缀",
+        "AOF 增量命令",
+        "AOF 重写生成"
+      ]
+    },
+    {
+      "label": "恢复顺序",
+      "keywords": [
+        "先加载基础状态",
+        "再重放增量",
+        "不是两个独立文件叠加"
+      ]
+    },
+    {
+      "label": "配置实践",
+      "keywords": [
+        "appendonly yes",
+        "aof-use-rdb-preamble yes",
+        "everysec 与重写阈值"
+      ]
+    },
+    {
+      "label": "性能与边界",
+      "keywords": [
+        "刷盘决定丢失窗口",
+        "重写期间同步取舍",
+        "Redis 7 base / incr / manifest"
+      ]
+    }
+  ],
+  "memory": {
+    "framework": "痛点 → 结构 → 生成 → 恢复 → 配置与边界。",
+    "items": [
+      [
+        "设计目标",
+        "用 RDB 快速加载基础数据，用 AOF 保留后续写操作，改善纯日志恢复耗时。"
+      ],
+      [
+        "经典结构",
+        "AOF 重写生成 RDB 前缀，再补 AOF 增量；后续继续追加命令。"
+      ],
+      [
+        "恢复顺序",
+        "先加载基础状态，再重放增量；不是加载独立 dump.rdb 后再重放完整 AOF。"
+      ],
+      [
+        "开启配置",
+        "appendonly yes；aof-use-rdb-preamble yes；常用 appendfsync everysec。"
+      ],
+      [
+        "重写与冷备",
+        "最小大小和增长比例共同控制重写；save 独立控制 RDB 快照备份。"
+      ]
+    ],
+    "followups": [
+      [
+        "可靠性",
+        "混合格式提高恢复效率，未刷盘窗口仍由同步策略和故障情况决定。"
+      ],
+      [
+        "性能参数",
+        "no-appendfsync-on-rewrite yes 可能扩大丢失窗口；增量 fsync 是分批刷盘，不是增量快照。"
+      ],
+      [
+        "版本边界",
+        "Redis 7 为 base + incr + manifest；基础格式可为 RDB，不能照搬经典单文件布局。"
+      ]
+    ],
+    "mnemonic": "重写先快照，后续记增量；恢复先基础，再把命令放；混合提速度，刷盘管风险。",
+    "related": "第 10 题提供重写基础，第 11 题比较优缺点，第 12 题选择方案，第 13 题处理启动与故障恢复。"
+  },
+  "recall": {
+    "prompt": "Redis 4.0 的混合持久化解决什么问题？文件如何生成、如何恢复？生产、纯缓存和更高可靠性场景分别如何配置？",
+    "checks": [
+      "说明 RDB 快速加载与 AOF 增量记录的组合目的",
+      "解释经典混合 AOF 的 RDB 前缀和命令后缀",
+      "说明配置在 AOF 重写时影响新文件格式",
+      "按先 RDB 基础、后 AOF 增量说明恢复顺序",
+      "给出开启 AOF、混合格式、刷盘和重写阈值配置",
+      "区分独立 RDB 备份策略与混合 AOF 格式",
+      "比较纯缓存和更高可靠性配置的取舍",
+      "解释 no-appendfsync-on-rewrite yes 的丢失风险",
+      "说明增量 fsync 不等于增量快照",
+      "区分 Redis 7 多段 AOF 的文件布局"
+    ]
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "status": "pending",
+  "starred": false,
+  "meta": {
+    "id": "redis-051",
+    "number": 51,
+    "chapter": "底层结构",
+    "title": "你研究过 Redis 的字典源码吗？",
+    "type": "",
+    "method": "",
+    "source": "《面渣逆袭 Redis 篇 V2.0》第 214 页",
+    "mnemonic": ""
+  },
+  "understanding": {
+    "method": "",
+    "sections": []
+  },
+  "framework": {
+    "overall": "",
+    "diagrams": [],
+    "training": "",
+    "explanation": [],
+    "general": ""
+  },
+  "keywords": [],
+  "memory": {
+    "framework": "",
+    "items": [],
+    "followups": [],
+    "mnemonic": "",
+    "related": ""
+  },
+  "recall": {
+    "prompt": "",
+    "checks": []
+  }
+}

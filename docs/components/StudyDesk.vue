@@ -3,6 +3,8 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { questions } from '../data/questions.js'
 import { detailedAnswers } from '../data/detailedAnswers.js'
 import RichAnswer from './RichAnswer.vue'
+import { frameworks } from '../data/frameworks.js'
+import AnswerFramework from './AnswerFramework.vue'
 import KnowledgeTree from './KnowledgeTree.vue'
 import InteractiveDemo from './InteractiveDemo.vue'
 
@@ -69,15 +71,16 @@ function gotoStage(delta){const next=stage.value+delta;if(next>=1&&next<=5)selec
         <section :id="'panel-'+stage" :aria-labelledby="'tab-'+stage" role="tabpanel" class="stage-body">
           <div class="stage-kicker">阶段 {{stage}} / 5</div><h2>{{stages[stage-1].label}}</h2>
           <template v-if="stage===1">
-            <p class="stage-description">先理解知识内容和追问，不追求逐字背诵。</p>
             <RichAnswer v-if="rich" :key="q.id" :sections="rich.sections"/>
             <div v-else class="answer-blocks"><article v-for="(a,i) in q.answers" :key="a.title" class="answer-block"><div class="answer-title"><span>{{String(i+1).padStart(2,'0')}}</span><h3>{{a.title}}</h3></div><p>{{a.text}}</p></article></div>
             <InteractiveDemo v-if="q.demo" :key="q.id" :kind="q.demo"/>
           </template>
           <template v-else-if="stage===2">
-            <p class="stage-description">{{rich?.method || q.method}}</p>
-            <div class="framework-flow"><div v-for="(b,i) in q.branches" :key="b.label" class="framework-item"><span class="framework-number">{{i+1}}</span><strong>{{b.label}}</strong><span v-if="i<q.branches.length-1" class="framework-arrow">↓</span></div></div>
-            <div class="tip-box"><strong>表达提醒</strong><p>结论先行，再根据上面的顺序逐点展开。相同类型的问题保持回答维度一致。</p></div>
+            <AnswerFramework v-if="frameworks[q.number]" :key="q.id" :model="frameworks[q.number]"/>
+            <template v-else>
+              <p class="stage-description">{{rich?.method || q.method}}</p>
+              <div class="framework-flow"><div v-for="b in q.branches" :key="b.label" class="framework-item"><strong>{{b.label}}</strong><span>{{b.keywords.join(' · ')}}</span></div></div>
+            </template>
           </template>
           <template v-else-if="stage===3">
             <p class="stage-description">从根节点回忆回答框架，再通过分支关键词联想到细节。</p>

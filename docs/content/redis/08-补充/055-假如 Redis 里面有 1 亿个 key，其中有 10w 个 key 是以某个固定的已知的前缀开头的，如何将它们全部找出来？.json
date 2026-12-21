@@ -1,37 +1,204 @@
 {
-  "status": "pending",
+  "status": "ready",
   "starred": false,
   "meta": {
     "id": "redis-055",
     "number": 55,
     "chapter": "补充",
     "title": "假如 Redis 里面有 1 亿个 key，其中有 10w 个 key 是以某个固定的已知的前缀开头的，如何将它们全部找出来？",
-    "type": "",
-    "method": "",
-    "source": "《面渣逆袭 Redis 篇 V2.0》第 239 页",
-    "mnemonic": ""
+    "type": "命令应用题 + 大规模扫描题",
+    "method": "先排除阻塞式全量枚举，再讲 SCAN 游标循环、MATCH 与 COUNT 语义，最后说明一致性、集群和索引方案。",
+    "source": "《面渣逆袭 Redis 篇 V2.0》第 239–240 页",
+    "mnemonic": "游标零起零止，空页不算结束；匹配不是索引，计数只是提示。"
   },
   "understanding": {
-    "method": "",
-    "sections": []
+    "method": "命令应用题 + 大规模扫描题。先排除阻塞式全量枚举，再讲 SCAN 游标循环、MATCH 与 COUNT 语义，最后说明一致性、集群和索引方案。",
+    "sections": [
+      {
+        "title": "为什么不用 KEYS prefix:*？",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "一亿个键时，KEYS 会在一次命令中遍历键空间并生成结果，可能长时间占用主线程，还产生大回复。即使最终只有十万个匹配，也要付出查找和返回成本。线上应采用增量扫描并控制速率，避免一次全量命令影响正常业务。"
+          }
+        ]
+      },
+      {
+        "title": "SCAN 的正确循环是什么？",
+        "blocks": [
+          {
+            "kind": "code",
+            "lang": "redis（每轮使用上轮返回的游标）",
+            "text": "SCAN 0 MATCH user:* COUNT 1000\nSCAN <上轮游标> MATCH user:* COUNT 1000"
+          },
+          {
+            "kind": "code",
+            "lang": "伪代码",
+            "text": "cursor = \"0\"\nrepeat:\n    cursor, keys = scan(cursor, match=\"user:*\", count=1000)\n    streamToSinkOrProcessIdempotently(keys)\n    throttleIfNeeded()\nuntil cursor == \"0\""
+          },
+          {
+            "kind": "p",
+            "text": "初始游标为 0，结束条件是返回游标重新为 0，而不是某轮没有返回键。MATCH 只筛选返回结果，并不是给前缀建立索引；通常仍需要遍历大量键空间。COUNT 是工作量提示，不保证每轮恰好返回一千个匹配键。"
+          }
+        ]
+      },
+      {
+        "title": "返回结果是否精确快照？",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "SCAN 允许同一键重复出现，扫描期间新增、删除或移动的键也有相应非快照语义。完整扫描对整个迭代期间一直存在的元素有保证，但对变化中的集合不能承诺某个瞬间的全量快照。消费端应去重或采用幂等处理，结果流式写出而不是无限堆在应用内存。"
+          },
+          {
+            "kind": "note",
+            "text": "SCAN 是把总成本分摊成多个命令，不是完全零阻塞、零成本；单次 COUNT 过大或扫描并发过高仍会影响延迟。"
+          }
+        ]
+      },
+      {
+        "title": "Cluster 中怎样扫全？",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "通常要枚举负责数据的各主节点，分别执行游标扫描，再汇总去重。单个普通 SCAN 连接不自动遍历整个集群；某些客户端封装可能代做，需明确它的实现。迁槽期间键会移动，要考虑重复、遗漏窗口、重扫或在受控拓扑下执行审计。"
+          }
+        ]
+      },
+      {
+        "title": "频繁做前缀查找应该怎么设计？",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "如果这不是一次性排查，而是经常需要按业务前缀枚举，可以维护专用 Set、ZSet 或其他索引，避免每次扫描一亿个键。索引本身需与数据生命周期协调、分桶控制规模并能重建，不能用一个无限增长的大 Set 制造新的大键问题。"
+          }
+        ]
+      }
+    ]
   },
   "framework": {
-    "overall": "",
-    "diagrams": [],
-    "training": "",
-    "explanation": [],
-    "general": ""
+    "overall": "先排除阻塞式全量枚举，再讲 SCAN 游标循环、MATCH 与 COUNT 语义，最后说明一致性、集群和索引方案。",
+    "diagrams": [
+      {
+        "kind": "chain",
+        "nodes": [
+          {
+            "label": "从 0 开始",
+            "detail": ""
+          },
+          {
+            "label": "处理返回键",
+            "detail": ""
+          },
+          {
+            "label": "沿返回游标继续",
+            "detail": ""
+          },
+          {
+            "label": "返回 0 才结束",
+            "detail": ""
+          }
+        ],
+        "caption": "SCAN 循环"
+      },
+      {
+        "kind": "branch",
+        "nodes": [
+          {
+            "label": "服务端",
+            "detail": "有界工作量、限速和错峰"
+          },
+          {
+            "label": "客户端",
+            "detail": "流式处理、去重与幂等"
+          },
+          {
+            "label": "集群",
+            "detail": "逐主节点、考虑迁移和拓扑变化"
+          }
+        ],
+        "root": "大规模扫描控制"
+      }
+    ],
+    "training": "先把终止条件讲准确，再解释为什么只有十万匹配仍可能扫很久。",
+    "explanation": [
+      "MATCH 是过滤而不是索引，COUNT 是提示而不是页大小，这是两条最容易误背的语义。",
+      "如果业务长期需要枚举，索引建模通常比反复全库扫描更合适。"
+    ],
+    "general": "选择 → 游标 → 语义 → 规模治理"
   },
-  "keywords": [],
+  "keywords": [
+    {
+      "label": "选择",
+      "keywords": [
+        "避免 KEYS",
+        "SCAN 分摊"
+      ]
+    },
+    {
+      "label": "游标",
+      "keywords": [
+        "0 起止",
+        "空批次不停",
+        "COUNT 提示"
+      ]
+    },
+    {
+      "label": "语义",
+      "keywords": [
+        "MATCH 非索引",
+        "可重复",
+        "非快照"
+      ]
+    },
+    {
+      "label": "规模治理",
+      "keywords": [
+        "流式限速",
+        "各主扫描",
+        "业务索引"
+      ]
+    }
+  ],
   "memory": {
-    "framework": "",
-    "items": [],
+    "framework": "选择 → 游标 → 语义 → 规模治理。",
+    "items": [
+      [
+        "命令",
+        "SCAN cursor MATCH prefix:* COUNT 提示值，避免一次 KEYS 阻塞。"
+      ],
+      [
+        "循环",
+        "从 0 开始，直到返回 0；空结果批次不能提前停止。"
+      ],
+      [
+        "语义",
+        "可能重复，不是快照；MATCH 不免除全库扫描成本，COUNT 不保固定数量。"
+      ],
+      [
+        "实践",
+        "流式幂等处理并限速，Cluster 各主分别扫描。"
+      ],
+      [
+        "长期方案",
+        "按业务维护可重建的有界索引，避免频繁全库遍历。"
+      ]
+    ],
     "followups": [],
-    "mnemonic": "",
-    "related": ""
+    "mnemonic": "游标零起零止，空页不算结束；匹配不是索引，计数只是提示。",
+    "related": "第 35 题用扫描定位大键，第 51 题提供字典变化背景，第 28 题涉及迁槽。"
   },
   "recall": {
-    "prompt": "",
-    "checks": []
+    "prompt": "一亿个键中如何找出固定前缀的十万个键？SCAN 有哪些语义和性能边界，Cluster 又怎么处理？",
+    "checks": [
+      "说明不用 KEYS 的原因",
+      "给出 SCAN MATCH COUNT 命令",
+      "准确说明 0 起止与空批次",
+      "解释 COUNT 不是精确页大小",
+      "说明 MATCH 不等于前缀索引",
+      "说明重复和非快照语义",
+      "采用流式、限速和幂等处理",
+      "说明 Cluster 逐主扫描与迁槽窗口",
+      "提出频繁查询的索引建模"
+    ]
   }
 }

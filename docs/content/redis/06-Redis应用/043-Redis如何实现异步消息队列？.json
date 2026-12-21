@@ -1,37 +1,249 @@
 {
-  "status": "pending",
+  "status": "ready",
   "starred": false,
   "meta": {
     "id": "redis-043",
     "number": 43,
     "chapter": "Redis 应用",
     "title": "Redis如何实现异步消息队列？",
-    "type": "",
-    "method": "",
-    "source": "《面渣逆袭 Redis 篇 V2.0》第 169 页",
-    "mnemonic": ""
+    "type": "方案对比题 + 可靠性分析题",
+    "method": "先用 List 解释最简队列，再区分广播与竞争消费，最后按确认、重试和持久化要求选择方案。",
+    "source": "《面渣逆袭 Redis 篇 V2.0》第 169–171 页",
+    "mnemonic": "入队出队只是开始，处理中有记录，成功再确认。"
   },
   "understanding": {
-    "method": "",
-    "sections": []
+    "method": "方案对比题 + 可靠性分析题。先用 List 解释最简队列，再区分广播与竞争消费，最后按确认、重试和持久化要求选择方案。",
+    "sections": [
+      {
+        "title": "List 如何实现最简单的 FIFO 队列？",
+        "blocks": [
+          {
+            "kind": "code",
+            "lang": "redis（生产者与消费者使用不同连接）",
+            "text": "LPUSH jobs job-001\nLPUSH jobs job-002\nBRPOP jobs 5"
+          },
+          {
+            "kind": "p",
+            "text": "生产者从左侧压入，消费者从右侧弹出，实现先入先出。BRPOP 在没有消息时挂起该客户端连接，直到有数据或超时，减少轮询；它不是让 Redis 主线程停止处理其他客户端。多个消费者竞争同一队列，每次弹出只返回给一个消费者。"
+          }
+        ]
+      },
+      {
+        "title": "简单弹出有什么可靠性缺口？",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "消息一旦弹出就从队列移除。如果消费者在业务处理完成前崩溃，消息可能丢失；如果客户端超时不知道是否成功，也可能发生重复处理。List 本身可以受 RDB / AOF 持久化保护，不能说 List 完全不支持持久化，但持久化不等于业务消费确认。"
+          },
+          {
+            "kind": "flow",
+            "caption": "弹出后崩溃",
+            "nodes": [
+              [
+                "从 List 弹出",
+                "消息已移除"
+              ],
+              [
+                "消费者崩溃",
+                "业务未完成"
+              ],
+              [
+                "无待确认记录",
+                "无法自动找回"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "title": "怎样补上处理中状态？",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "可用 LMOVE / BLMOVE 把消息从待处理列表原子移动到 processing 列表，成功完成业务后按消息 ID 确认删除；超时扫描任务重新投递长时间未完成的项。还需要处理消费者租约、重复执行、重试上限与死信。Cluster 中涉及的列表键应满足同槽要求。"
+          },
+          {
+            "kind": "code",
+            "lang": "redis（同槽键，Redis 6.2+ 示例）",
+            "text": "BLMOVE jobs:{mail}:ready jobs:{mail}:processing RIGHT LEFT 5"
+          },
+          {
+            "kind": "note",
+            "text": "只做原子移动还不自动获得完整可观测的任务队列。至少一次投递意味着消费者必须幂等，且 Redis 实例故障仍受实际持久化与复制设置影响。"
+          }
+        ]
+      },
+      {
+        "title": "Pub/Sub 与队列有什么不同？",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "Pub/Sub 是向当前订阅者广播，而不是把每条消息分给一个消费者。订阅者离线或断连期间的消息不会自动补发，也没有内建 ACK 与重试，适合允许丢失的实时通知。不能把“有多个订阅者”当作可靠工作队列的消费者组。"
+          }
+        ]
+      },
+      {
+        "title": "什么时候考虑 Streams 或专用 MQ？",
+        "blocks": [
+          {
+            "kind": "table",
+            "headers": [
+              "方案",
+              "消费方式",
+              "可靠性能力"
+            ],
+            "rows": [
+              [
+                "简单 List",
+                "消费者竞争弹出",
+                "需自建处理确认和恢复"
+              ],
+              [
+                "List + processing",
+                "原子移动后确认",
+                "需自建租约、重试和死信"
+              ],
+              [
+                "Pub/Sub",
+                "广播给在线订阅者",
+                "至多一次，不补发"
+              ],
+              [
+                "Streams 消费者组",
+                "组内分配消息",
+                "待确认列表、XACK、超时认领"
+              ]
+            ]
+          },
+          {
+            "kind": "p",
+            "text": "Streams 可以通过 XREADGROUP、XACK、XPENDING 和 XAUTOCLAIM 等建立消费确认与故障恢复；仍要配置保留、持久化、幂等和积压监控。需要成熟路由、复杂延迟、审计与更强可靠性时，应评估专业消息系统，而不是只看 Redis 已经部署就默认复用。"
+          }
+        ]
+      }
+    ]
   },
   "framework": {
-    "overall": "",
-    "diagrams": [],
-    "training": "",
-    "explanation": [],
-    "general": ""
+    "overall": "先用 List 解释最简队列，再区分广播与竞争消费，最后按确认、重试和持久化要求选择方案。",
+    "diagrams": [
+      {
+        "kind": "chain",
+        "nodes": [
+          {
+            "label": "待处理",
+            "detail": ""
+          },
+          {
+            "label": "原子领取",
+            "detail": ""
+          },
+          {
+            "label": "处理中",
+            "detail": ""
+          },
+          {
+            "label": "成功确认 / 失败重试",
+            "detail": ""
+          }
+        ],
+        "caption": "可靠消费的必要状态"
+      },
+      {
+        "kind": "branch",
+        "nodes": [
+          {
+            "label": "工作队列",
+            "detail": "一条任务交给一个消费者"
+          },
+          {
+            "label": "广播",
+            "detail": "每个在线订阅者接收消息"
+          },
+          {
+            "label": "持久化",
+            "detail": "实例恢复能力，不等于业务处理成功"
+          }
+        ],
+        "root": "不要混淆的机制"
+      }
+    ],
+    "training": "先演示最简流程，再用消费者崩溃推导为什么需要 ACK。",
+    "explanation": [
+      "区分 Redis 数据持久性与消息业务可靠性，List 能持久化但没有内建消费确认。",
+      "方案对比以投递语义、恢复能力和运维成本为依据。"
+    ],
+    "general": "基础队列 → 缺口补偿 → 广播 → 方案选择"
   },
-  "keywords": [],
+  "keywords": [
+    {
+      "label": "基础队列",
+      "keywords": [
+        "LPUSH / BRPOP",
+        "FIFO",
+        "竞争消费"
+      ]
+    },
+    {
+      "label": "缺口补偿",
+      "keywords": [
+        "弹出后崩溃",
+        "processing",
+        "幂等"
+      ]
+    },
+    {
+      "label": "广播",
+      "keywords": [
+        "Pub/Sub",
+        "在线订阅",
+        "无补发"
+      ]
+    },
+    {
+      "label": "方案选择",
+      "keywords": [
+        "Streams",
+        "ACK / PEL",
+        "保留与监控"
+      ]
+    }
+  ],
   "memory": {
-    "framework": "",
-    "items": [],
+    "framework": "基础队列 → 缺口补偿 → 广播 → 方案选择。",
+    "items": [
+      [
+        "基础",
+        "LPUSH + BRPOP 实现 FIFO，阻塞的是消费者连接。"
+      ],
+      [
+        "风险",
+        "弹出后崩溃可能丢消息，超时重试又可能重复；List 可持久化但没有消费 ACK。"
+      ],
+      [
+        "补救",
+        "原子移入 processing、业务幂等、确认、超时重投与死信。"
+      ],
+      [
+        "选择",
+        "Pub/Sub 广播且不补发；Streams 消费者组提供待确认和认领机制，可靠性仍需完整配置。"
+      ]
+    ],
     "followups": [],
-    "mnemonic": "",
-    "related": ""
+    "mnemonic": "入队出队只是开始，处理中有记录，成功再确认。",
+    "related": "第 44 题增加到期调度，第 14、18 题提供实例持久性和复制边界。"
   },
   "recall": {
-    "prompt": "",
-    "checks": []
+    "prompt": "Redis 如何实现异步消息队列？List、Pub/Sub 和 Streams 有何区别，消费者崩溃后怎么办？",
+    "checks": [
+      "写出正确的 FIFO 入出队方向",
+      "解释 BRPOP 挂起连接而非全服阻塞",
+      "说明弹出后处理失败的丢失窗口",
+      "区分 List 持久化与消费 ACK",
+      "解释原子移动 processing 的意义",
+      "说明超时重投和幂等",
+      "说明 Pub/Sub 广播且不补发",
+      "解释 Streams 的 PEL、ACK 和认领",
+      "提出积压、保留与死信监控"
+    ]
   }
 }

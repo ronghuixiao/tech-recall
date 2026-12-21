@@ -1,37 +1,254 @@
 {
-  "status": "pending",
+  "status": "ready",
   "starred": true,
   "meta": {
     "id": "redis-040",
     "number": 40,
     "chapter": "Redis 运维",
     "title": "Redis有哪些内存淘汰策略？",
-    "type": "",
-    "method": "",
-    "source": "《面渣逆袭 Redis 篇 V2.0》第 165 页",
-    "mnemonic": ""
+    "type": "分类列举题 + 选型题",
+    "method": "先按淘汰范围分组，再按筛选规则列八种策略，最后结合数据可丢性和实际访问模式选择。",
+    "source": "《面渣逆袭 Redis 篇 V2.0》第 165–166 页",
+    "mnemonic": "一不淘汰，三全键，四过期；先看范围，再看冷热。"
   },
   "understanding": {
-    "method": "",
-    "sections": []
+    "method": "分类列举题 + 选型题。先按淘汰范围分组，再按筛选规则列八种策略，最后结合数据可丢性和实际访问模式选择。",
+    "sections": [
+      {
+        "title": "什么时候触发内存淘汰？",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "当内存使用达到 maxmemory 等条件，需要给新写入腾出空间时，Redis 按配置选择候选键。被淘汰的键可能尚未过期；淘汰与 TTL 到期删除是不同机制。无法按策略释放足够空间时，某些需要增加内存的写命令会报错，读操作不因此一律禁止。"
+          }
+        ]
+      },
+      {
+        "title": "按范围列出八种策略",
+        "blocks": [
+          {
+            "kind": "table",
+            "headers": [
+              "范围",
+              "策略",
+              "选择依据"
+            ],
+            "rows": [
+              [
+                "不主动淘汰",
+                "noeviction",
+                "不以淘汰腾空间，相关写入可能失败"
+              ],
+              [
+                "所有键",
+                "allkeys-lru",
+                "最近最少使用"
+              ],
+              [
+                "所有键",
+                "allkeys-lfu",
+                "低访问频率"
+              ],
+              [
+                "所有键",
+                "allkeys-random",
+                "随机"
+              ],
+              [
+                "设置 TTL 的键",
+                "volatile-lru",
+                "最近最少使用"
+              ],
+              [
+                "设置 TTL 的键",
+                "volatile-lfu",
+                "低访问频率"
+              ],
+              [
+                "设置 TTL 的键",
+                "volatile-random",
+                "随机"
+              ],
+              [
+                "设置 TTL 的键",
+                "volatile-ttl",
+                "剩余 TTL 较短优先"
+              ]
+            ]
+          },
+          {
+            "kind": "p",
+            "text": "volatile-* 的候选仅限设置了过期时间的键；如果这类键不存在或可释放空间不够，仍可能无法容纳写入。volatile-ttl 是按剩余寿命挑候选，并不表示它们已经到期。"
+          }
+        ]
+      },
+      {
+        "title": "如何选型？",
+        "blocks": [
+          {
+            "kind": "list",
+            "items": [
+              "纯可重建缓存：可从 allkeys-lru 或 allkeys-lfu 开始，按访问局部性和命中率实测选择。",
+              "希望保护某些不允许自动淘汰的数据：可考虑 noeviction 并通过容量规划、告警和应用错误处理保证可用性。",
+              "混合数据：volatile-* 只能通过 TTL 划定候选范围，不是完整可靠性方案；更清晰的做法可能是拆分实例和配置。",
+              "random 在访问分布合适、规则简单时也有价值，不能不看负载就断言绝不应该使用。"
+            ]
+          },
+          {
+            "kind": "note",
+            "text": "noeviction 在生产并非一概不能用。对于队列、锁或其他不能任意逐键淘汰的状态，拒写可能比静默删除关键数据更符合要求，但仍需规划内存与失败处理。"
+          }
+        ]
+      },
+      {
+        "title": "LRU / LFU 在 Redis 中是精确排序吗？",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "Redis 为降低全局维护成本采用近似算法，抽样或候选池等机制帮助挑选淘汰项，并不是对所有键维护一份精确全局排序。相关采样和 LFU 参数需要结合版本与负载调节；淘汰策略不能保证每次都删除理论上最冷的一个键。"
+          }
+        ]
+      },
+      {
+        "title": "配置后看什么指标？",
+        "blocks": [
+          {
+            "kind": "code",
+            "lang": "redis.conf（示例，不是统一推荐）",
+            "text": "maxmemory 4gb\nmaxmemory-policy allkeys-lfu"
+          },
+          {
+            "kind": "p",
+            "text": "观察 evicted_keys、命中率、写入错误、回源量、CPU 和尾延迟。错误的策略可能让 Redis 内存下降却让数据库压力暴涨，因此需要把缓存收益与整个系统负载一起验收。"
+          }
+        ]
+      }
+    ]
   },
   "framework": {
-    "overall": "",
-    "diagrams": [],
-    "training": "",
-    "explanation": [],
-    "general": ""
+    "overall": "先按淘汰范围分组，再按筛选规则列八种策略，最后结合数据可丢性和实际访问模式选择。",
+    "diagrams": [
+      {
+        "kind": "branch",
+        "nodes": [
+          {
+            "label": "不淘汰",
+            "detail": "noeviction"
+          },
+          {
+            "label": "所有键",
+            "detail": "LRU、LFU、random"
+          },
+          {
+            "label": "仅 TTL 键",
+            "detail": "LRU、LFU、random、TTL"
+          }
+        ],
+        "root": "按候选范围组织八种策略"
+      },
+      {
+        "kind": "chain",
+        "nodes": [
+          {
+            "label": "确认可丢性",
+            "detail": ""
+          },
+          {
+            "label": "观察访问分布",
+            "detail": ""
+          },
+          {
+            "label": "配置并压测",
+            "detail": ""
+          },
+          {
+            "label": "核对命中与回源",
+            "detail": ""
+          }
+        ],
+        "caption": "选择策略"
+      }
+    ],
+    "training": "先分范围再列规则，八个名字就有了清晰结构。",
+    "explanation": [
+      "选型要从数据能否丢弃开始，而不是先说某个策略在生产永远最好。",
+      "解释 volatile 没候选时会失败，以及 Redis 的 LRU / LFU 为近似实现。"
+    ],
+    "general": "触发 → 范围 → 规则 → 选型"
   },
-  "keywords": [],
+  "keywords": [
+    {
+      "label": "触发",
+      "keywords": [
+        "maxmemory",
+        "未过期也可淘汰"
+      ]
+    },
+    {
+      "label": "范围",
+      "keywords": [
+        "noeviction",
+        "allkeys",
+        "volatile"
+      ]
+    },
+    {
+      "label": "规则",
+      "keywords": [
+        "LRU",
+        "LFU",
+        "random",
+        "TTL"
+      ]
+    },
+    {
+      "label": "选型",
+      "keywords": [
+        "可重建性",
+        "近似算法",
+        "命中与回源"
+      ]
+    }
+  ],
   "memory": {
-    "framework": "",
-    "items": [],
+    "framework": "触发 → 范围 → 规则 → 选型。",
+    "items": [
+      [
+        "范围",
+        "noeviction 不淘汰；allkeys 选所有键；volatile 只选带 TTL 的键。"
+      ],
+      [
+        "规则",
+        "allkeys 三种：LRU / LFU / random；volatile 四种：再加 TTL。"
+      ],
+      [
+        "语义",
+        "内存压力下可删除尚未过期数据；没有合适候选仍会拒绝部分写入。"
+      ],
+      [
+        "选型",
+        "可重建缓存按 LRU / LFU 等实测；不可丢状态考虑拒写与独立容量。"
+      ],
+      [
+        "实现",
+        "Redis 使用近似挑选，观察淘汰率、命中率和数据库回源。"
+      ]
+    ],
     "followups": [],
-    "mnemonic": "",
-    "related": ""
+    "mnemonic": "一不淘汰，三全键，四过期；先看范围，再看冷热。",
+    "related": "第 39 题解释 TTL，第 41 题比较 LRU 和 LFU，第 38 题处理容量不足。"
   },
   "recall": {
-    "prompt": "",
-    "checks": []
+    "prompt": "请分类列出 Redis 的八种淘汰策略。volatile-ttl 与到期删除有什么不同，noeviction 是否适合生产？",
+    "checks": [
+      "按 1+3+4 列完整八种策略",
+      "区分所有键与带 TTL 候选",
+      "解释 volatile-ttl 选剩余寿命",
+      "说明没有候选时仍可能拒写",
+      "区分淘汰与到期",
+      "解释 noeviction 的适用场景",
+      "说明近似 LRU / LFU",
+      "给出命中率、回源及错误率验收指标"
+    ]
   }
 }

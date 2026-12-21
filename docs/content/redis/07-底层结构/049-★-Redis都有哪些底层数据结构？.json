@@ -1,37 +1,286 @@
 {
-  "status": "pending",
+  "status": "ready",
   "starred": true,
   "meta": {
     "id": "redis-049",
     "number": 49,
     "chapter": "底层结构",
     "title": "Redis都有哪些底层数据结构？",
-    "type": "",
-    "method": "",
-    "source": "《面渣逆袭 Redis 篇 V2.0》第 200 页",
-    "mnemonic": ""
+    "type": "分类映射题 + 原理分析题",
+    "method": "先区分对外类型与内部结构，再列核心结构及用途，最后展开链表、整数集合、ZSet 和紧凑结构演进。",
+    "source": "《面渣逆袭 Redis 篇 V2.0》第 200–213 页",
+    "mnemonic": "类型看接口，结构看需求；小数据紧凑，大有序双索引。"
   },
   "understanding": {
-    "method": "",
-    "sections": []
+    "method": "分类映射题 + 原理分析题。先区分对外类型与内部结构，再列核心结构及用途，最后展开链表、整数集合、ZSet 和紧凑结构演进。",
+    "sections": [
+      {
+        "title": "数据类型和底层结构不是同一层",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "String、List、Hash、Set、ZSet 是面向用户的类型；SDS、字典、quicklist、listpack 等是内部组织数据的结构。同一类型会按元素数量、值大小和 Redis 版本采用不同编码；不能把 Hash 类型与哈希表实现简单画等号。"
+          },
+          {
+            "kind": "code",
+            "lang": "redis",
+            "text": "TYPE sample:key\nOBJECT ENCODING sample:key"
+          }
+        ]
+      },
+      {
+        "title": "手册提到的八种核心结构",
+        "blocks": [
+          {
+            "kind": "table",
+            "headers": [
+              "结构",
+              "主要作用",
+              "取舍"
+            ],
+            "rows": [
+              [
+                "SDS",
+                "动态、二进制安全字符串",
+                "长度与容量元信息换取高效操作"
+              ],
+              [
+                "字典 dict",
+                "键空间、较大 Hash / Set、ZSet 的成员索引",
+                "平均快速定位，需处理冲突和扩缩容"
+              ],
+              [
+                "双向链表",
+                "早期 List 与内部通用链结构",
+                "修改链接方便，但逐节点指针成本高"
+              ],
+              [
+                "整数集合 intset",
+                "小规模纯整数 Set",
+                "连续有序存储，整数宽度可升级"
+              ],
+              [
+                "压缩列表 ziplist",
+                "历史小聚合和旧 quicklist 块",
+                "节省空间，存在前项长度依赖"
+              ],
+              [
+                "quicklist",
+                "分块组织 List",
+                "外层双向链，内层紧凑块"
+              ],
+              [
+                "listpack",
+                "现代紧凑元素序列",
+                "条目自描述，避免 ziplist 式连锁更新"
+              ],
+              [
+                "跳表 skiplist",
+                "较大 ZSet 的有序索引",
+                "支持定位、范围与排名"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "title": "简单介绍双向链表",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "节点含值、前驱和后继指针，容器保存头尾与长度等信息。已知节点后改链接通常为 O(1)，按位置寻找节点仍要遍历。它不像连续数组需要移动所有后续元素，但每节点分配与指针带来额外空间和局部性成本。早期 List 大对象曾用链表；Redis 3.2 起 List 主要转向 quicklist。"
+          }
+        ]
+      },
+      {
+        "title": "整数集合如何节省内存？",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "intset 用有序连续数组存整数，典型编码宽度为 16、32、64 位。查找可二分，插入仍需移动元素；当新整数超出当前宽度，需扩容并升级其他元素的存储宽度，通常不因删掉大数就自动降级。加入非整数或超过配置阈值会转为其他合适编码。"
+          },
+          {
+            "kind": "note",
+            "text": "手册常见 512 是传统默认阈值示例，需看版本与配置。现代版本的小 Set 还可能使用 listpack，不能把所有版本都说成只有 intset 和哈希表。"
+          }
+        ]
+      },
+      {
+        "title": "ZSet 的底层为什么有两条路线？",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "较小的 ZSet 可用紧凑序列交替保存成员和分数，按分数及成员排序，扫描成本在小规模下可接受。较大 ZSet 通常用跳表和字典配合：字典便于由成员找分数，跳表用于有序定位、范围与排名。共享成员内容可以减少重复数据，但两套索引仍有额外元信息开销。"
+          },
+          {
+            "kind": "table",
+            "headers": [
+              "表示",
+              "适用情况",
+              "主要复杂度"
+            ],
+            "rows": [
+              [
+                "历史 ziplist / 现代 listpack",
+                "数量和值大小满足版本阈值",
+                "定位常需线性扫描"
+              ],
+              [
+                "跳表 + 字典",
+                "超过紧凑阈值等情况",
+                "成员定位平均 O(1)，有序定位期望 O(log N)，范围 O(log N + M)"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "title": "为何用 listpack 替代 ziplist？连锁更新怎么发生？",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "ziplist 条目保存前一条目的字节长度。当前条目变大，可能使下一条目的 prevlen 从 1 字节变成 5 字节，下一条目因而也变大，继续影响后续条目。listpack 记录自身编码、数据和反向遍历所需的自身长度信息，避免这种跨条目长度依赖。"
+          },
+          {
+            "kind": "p",
+            "text": "listpack 早期已用于 Stream，Redis 7.0 将更多小型 Hash、ZSet 和 quicklist 块替换为 listpack；不能说 Redis 5.0 就全面替代 ziplist。listpack 插入仍可能重新分配和移动字节，不等于所有操作 O(1)。"
+          }
+        ]
+      }
+    ]
   },
   "framework": {
-    "overall": "",
-    "diagrams": [],
-    "training": "",
-    "explanation": [],
-    "general": ""
+    "overall": "先区分对外类型与内部结构，再列核心结构及用途，最后展开链表、整数集合、ZSet 和紧凑结构演进。",
+    "diagrams": [
+      {
+        "kind": "branch",
+        "nodes": [
+          {
+            "label": "快速定位",
+            "detail": "字典、SDS 元信息"
+          },
+          {
+            "label": "有序查询",
+            "detail": "跳表与有序紧凑序列"
+          },
+          {
+            "label": "内存节省",
+            "detail": "intset、ziplist / listpack"
+          },
+          {
+            "label": "分块列表",
+            "detail": "quicklist 结合链接与连续块"
+          }
+        ],
+        "root": "从访问需求选结构"
+      },
+      {
+        "kind": "chain",
+        "nodes": [
+          {
+            "label": "小数据紧凑存储",
+            "detail": ""
+          },
+          {
+            "label": "规模超过阈值",
+            "detail": ""
+          },
+          {
+            "label": "字典索引成员",
+            "detail": ""
+          },
+          {
+            "label": "跳表支持有序操作",
+            "detail": ""
+          }
+        ],
+        "caption": "理解 ZSet"
+      }
+    ],
+    "training": "先给结构与用途的全景，再对重点结构解释为什么选它。",
+    "explanation": [
+      "不把内部通用链表和现代 List 的编码混为一谈，也不把所有复杂度都写成 O(1)。",
+      "讲版本演进时带时间线，并说明具体编码还受阈值和数据内容影响。"
+    ],
+    "general": "分层 → 核心结构 → 组合编码 → 版本演进"
   },
-  "keywords": [],
+  "keywords": [
+    {
+      "label": "分层",
+      "keywords": [
+        "类型非结构",
+        "OBJECT ENCODING"
+      ]
+    },
+    {
+      "label": "核心结构",
+      "keywords": [
+        "SDS / dict",
+        "链表 / intset",
+        "紧凑块 / 跳表"
+      ]
+    },
+    {
+      "label": "组合编码",
+      "keywords": [
+        "小型紧凑",
+        "大 ZSet 双索引"
+      ]
+    },
+    {
+      "label": "版本演进",
+      "keywords": [
+        "3.2 quicklist",
+        "7.0 listpack",
+        "Set 后续演进"
+      ]
+    }
+  ],
   "memory": {
-    "framework": "",
-    "items": [],
-    "followups": [],
-    "mnemonic": "",
-    "related": ""
+    "framework": "分层 → 核心结构 → 组合编码 → 版本演进。",
+    "items": [
+      [
+        "分层",
+        "用户类型与底层结构分开；同类型可以切换编码。"
+      ],
+      [
+        "八种结构",
+        "SDS、字典、双向链表、intset、ziplist、quicklist、listpack、skiplist。"
+      ],
+      [
+        "链表 / intset",
+        "链表改链接快但指针多；intset 有序紧凑、宽度升级，插入需移动。"
+      ],
+      [
+        "ZSet",
+        "小规模紧凑序列；较大规模字典查成员、跳表做顺序范围和排名。"
+      ],
+      [
+        "演进",
+        "quicklist 自 3.2 用于 List，7.0 更多结构采用 listpack，避免 ziplist 的 prevlen 连锁依赖。"
+      ]
+    ],
+    "followups": [
+      [
+        "共享内存",
+        "成员可共享，但字典和跳表索引仍有额外开销。"
+      ]
+    ],
+    "mnemonic": "类型看接口，结构看需求；小数据紧凑，大有序双索引。",
+    "related": "第 50–54 题依次展开 SDS、字典、跳表、ziplist 和 quicklist。"
   },
   "recall": {
-    "prompt": "",
-    "checks": []
+    "prompt": "Redis 有哪些底层数据结构？介绍链表和 intset，解释 ZSet 组合结构，以及 listpack 为什么替代 ziplist。",
+    "checks": [
+      "区分类型与编码并给出查询命令",
+      "列出八种结构及主要用途",
+      "说明链表已知节点修改与查找成本",
+      "解释 intset 二分、升级与插入成本",
+      "区分小 ZSet 紧凑与大 ZSet 双索引",
+      "说明范围查询复杂度含返回数量",
+      "解释 prevlen 连锁更新与 listpack 自描述",
+      "纠正 5.0 全面替换 ziplist 的说法",
+      "说明编码取决于版本与阈值"
+    ]
   }
 }

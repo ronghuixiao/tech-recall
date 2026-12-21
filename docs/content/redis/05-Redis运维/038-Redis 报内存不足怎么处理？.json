@@ -1,37 +1,195 @@
 {
-  "status": "pending",
+  "status": "ready",
   "starred": false,
   "meta": {
     "id": "redis-038",
     "number": 38,
     "chapter": "Redis 运维",
     "title": "Redis 报内存不足怎么处理？",
-    "type": "",
-    "method": "",
-    "source": "《面渣逆袭 Redis 篇 V2.0》第 161 页",
-    "mnemonic": ""
+    "type": "故障排查题",
+    "method": "先区分 maxmemory 拒写与系统内存耗尽，再查指标、短期止损、长期治理和变更验证。",
+    "source": "《面渣逆袭 Redis 篇 V2.0》第 161–163 页",
+    "mnemonic": "先辨限额或系统，再查增长与余量；清理有依据，扩容留空间。"
   },
   "understanding": {
-    "method": "",
-    "sections": []
+    "method": "故障排查题。先区分 maxmemory 拒写与系统内存耗尽，再查指标、短期止损、长期治理和变更验证。",
+    "sections": [
+      {
+        "title": "报内存不足意味着什么？",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "先区分两类现象：Redis 返回 OOM command not allowed when used memory > maxmemory，通常表示达到配置限制且无法通过当前策略释放足够空间；进程被系统 OOM killer 杀死，则是主机或容器内存约束问题。前者不等于机器物理内存已经完全耗尽，后者也可能由持久化或缓冲峰值触发。"
+          }
+        ]
+      },
+      {
+        "title": "先看哪些信息？",
+        "blocks": [
+          {
+            "kind": "code",
+            "lang": "redis",
+            "text": "INFO memory\nMEMORY STATS\nMEMORY DOCTOR\nCONFIG GET maxmemory\nCONFIG GET maxmemory-policy\nINFO stats"
+          },
+          {
+            "kind": "p",
+            "text": "比较 used_memory、used_memory_rss、maxmemory、碎片指标和峰值，结合 evicted_keys、expired_keys、键数量与大键分布。还要看复制 / AOF 缓冲、后台任务和客户端积压，部分缓冲不按普通数据集方式计入淘汰门槛。主机侧同时核对容器限额、可用内存、swap 与系统日志。"
+          }
+        ]
+      },
+      {
+        "title": "如何短期止损？",
+        "blocks": [
+          {
+            "kind": "list",
+            "items": [
+              "先限制新增大对象和异常流量，缩小故障面，避免持续写入放大内存峰值。",
+              "确认数据可重建后，按业务规则分批清理或缩短不重要缓存的寿命，必要时使用异步释放。",
+              "检查策略：noeviction 或没有可淘汰键的 volatile 策略都可能继续拒写；只有确认允许丢弃数据时才调整。",
+              "若主机或容器确有充足余量，可适当增加 maxmemory，同时给进程、复制、持久化和操作系统留空间。"
+            ]
+          },
+          {
+            "kind": "note",
+            "text": "不应未经评估直接把 maxmemory 调到物理内存大小，或把不能丢的数据改成 allkeys 淘汰。降低 maxmemory 也不保证 RSS 立即降下来。"
+          }
+        ]
+      },
+      {
+        "title": "如何做长期治理？",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "定位持续增长来源：缺少 TTL、无限列表、过大序列化对象、慢客户端缓冲、键数量增长或碎片。按访问模型拆大键、限制集合长度、归档冷数据、优化字段和编码，必要时扩容分片并重新分配负载。碎片治理需结合版本和资源评估主动整理等机制，不只凭碎片率高就立即重启。"
+          }
+        ]
+      },
+      {
+        "title": "调整后怎样验收？",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "记录内存与写入错误是否下降、淘汰率和缓存命中率是否可接受、数据库回源是否上升，以及持久化和复制延迟是否恶化。动态配置还要按部署方式持久化到配置管理，避免重启后恢复旧值；不直接把线上临时 CONFIG SET 当作完整配置变更。"
+          }
+        ]
+      }
+    ]
   },
   "framework": {
-    "overall": "",
-    "diagrams": [],
-    "training": "",
-    "explanation": [],
-    "general": ""
+    "overall": "先区分 maxmemory 拒写与系统内存耗尽，再查指标、短期止损、长期治理和变更验证。",
+    "diagrams": [
+      {
+        "kind": "chain",
+        "nodes": [
+          {
+            "label": "辨认 OOM 类型",
+            "detail": ""
+          },
+          {
+            "label": "核对数据与系统指标",
+            "detail": ""
+          },
+          {
+            "label": "保护写入并安全释放",
+            "detail": ""
+          },
+          {
+            "label": "治理增长并验证",
+            "detail": ""
+          }
+        ],
+        "caption": "排查顺序"
+      },
+      {
+        "kind": "branch",
+        "nodes": [
+          {
+            "label": "数据集达到限制",
+            "detail": "淘汰策略与 maxmemory"
+          },
+          {
+            "label": "进程真实占用",
+            "detail": "RSS、容器额度、后台内存峰值"
+          }
+        ],
+        "root": "不能混淆"
+      }
+    ],
+    "training": "先确认是哪种 OOM，再给有条件的配置建议。",
+    "explanation": [
+      "提高上限只是有余量时的一种缓解，先定位增长和可淘汰性。",
+      "验收不仅看 Redis 内存，还要看淘汰引发的数据库回源。"
+    ],
+    "general": "区分现象 → 诊断 → 短期措施 → 长期治理"
   },
-  "keywords": [],
+  "keywords": [
+    {
+      "label": "区分现象",
+      "keywords": [
+        "maxmemory OOM",
+        "系统 / 容器 OOM"
+      ]
+    },
+    {
+      "label": "诊断",
+      "keywords": [
+        "used / RSS",
+        "缓冲与碎片",
+        "淘汰指标"
+      ]
+    },
+    {
+      "label": "短期措施",
+      "keywords": [
+        "限流",
+        "安全清理",
+        "策略 / 余量"
+      ]
+    },
+    {
+      "label": "长期治理",
+      "keywords": [
+        "TTL 与模型",
+        "容量分片",
+        "变更验收"
+      ]
+    }
+  ],
   "memory": {
-    "framework": "",
-    "items": [],
+    "framework": "区分现象 → 诊断 → 短期措施 → 长期治理。",
+    "items": [
+      [
+        "区分",
+        "Redis 限额拒写与 OS / 容器杀进程是不同问题。"
+      ],
+      [
+        "诊断",
+        "INFO memory、RSS、碎片、缓冲、键和淘汰指标，结合主机限制。"
+      ],
+      [
+        "止损",
+        "限流、分批清理可重建数据；策略与上限调整必须有业务和容量依据。"
+      ],
+      [
+        "治理",
+        "补 TTL、限制增长、拆大键、归档或分片扩容；验证回源、延迟和配置持久化。"
+      ]
+    ],
     "followups": [],
-    "mnemonic": "",
-    "related": ""
+    "mnemonic": "先辨限额或系统，再查增长与余量；清理有依据，扩容留空间。",
+    "related": "第 35 题处理大键，第 39–41 题解释过期与淘汰，第 42 题排查内存导致的延迟。"
   },
   "recall": {
-    "prompt": "",
-    "checks": []
+    "prompt": "Redis 报 OOM 如何排查？能否直接加大 maxmemory 或开启淘汰？怎样确认修改有效？",
+    "checks": [
+      "区分 Redis 限额 OOM 与系统 OOM",
+      "说明 used_memory 与 RSS 不同",
+      "检查缓冲、碎片和持久化峰值",
+      "核对策略与可淘汰范围",
+      "说明提高 maxmemory 的前提",
+      "避免淘汰不能丢的数据",
+      "提出 TTL、模型和容量治理",
+      "检查回源、延迟及配置持久化"
+    ]
   }
 }

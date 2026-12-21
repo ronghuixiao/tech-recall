@@ -1,37 +1,232 @@
 {
-  "status": "pending",
+  "status": "ready",
   "starred": false,
   "meta": {
     "id": "redis-021",
     "number": 21,
     "chapter": "高可用",
     "title": "Redis哨兵的工作原理知道吗？",
-    "type": "",
-    "method": "",
-    "source": "《面渣逆袭 Redis 篇 V2.0》第 89 页",
-    "mnemonic": ""
+    "type": "原理流程题",
+    "method": "按定时发现、主观下线、客观下线、选举授权、切换重配置与客户端恢复展开。",
+    "source": "《面渣逆袭 Redis 篇 V2.0》第 89–92 页",
+    "mnemonic": "探活判下线，授权再切换；提升需确认，客户端重连。"
   },
   "understanding": {
-    "method": "",
-    "sections": []
+    "method": "原理流程题。按定时发现、主观下线、客观下线、选举授权、切换重配置与客户端恢复展开。",
+    "sections": [
+      {
+        "title": "Sentinel 如何发现和监控节点？",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "Sentinel 定期向实例发送 PING 判断存活，通过 INFO 了解角色和复制关系，并借助 Sentinel 的 hello 消息发现同组哨兵及配置变化。由此维护主节点、副本和其他 Sentinel 的状态视图。不要把 INFO 或 hello 的作用都简化成 PING。"
+          }
+        ]
+      },
+      {
+        "title": "主观下线和客观下线有什么区别？",
+        "blocks": [
+          {
+            "kind": "table",
+            "headers": [
+              "阶段",
+              "判定者",
+              "条件与含义"
+            ],
+            "rows": [
+              [
+                "主观下线 SDOWN",
+                "单个 Sentinel",
+                "在 down-after 等条件下本地认为实例不可达"
+              ],
+              [
+                "客观下线 ODOWN",
+                "多个 Sentinel 的意见",
+                "对主节点询问其他 Sentinel，满足配置 quorum 后确认"
+              ]
+            ]
+          },
+          {
+            "kind": "p",
+            "text": "单个 Sentinel 的网络可能异常，所以不能只凭自己的观察就认定主节点真正故障。ODOWN 只用于组织主节点故障转移；副本的健康判断不等同于也要走一次主节点式客观下线。"
+          }
+        ]
+      },
+      {
+        "title": "谁来执行故障转移？",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "满足主节点客观下线条件后，Sentinel 还需要在一个故障转移纪元中选出执行者。候选者申请其他 Sentinel 授权，取得多数等要求后，才由该执行者完成本轮切换。quorum 是故障意见门槛，多数授权是执行权限门槛，不能把两者当成一个数字。"
+          },
+          {
+            "kind": "flow",
+            "caption": "判故障到执行的两道门槛",
+            "nodes": [
+              [
+                "本地 PING 超时",
+                "SDOWN"
+              ],
+              [
+                "故障意见满足 quorum",
+                "ODOWN"
+              ],
+              [
+                "选举获授权",
+                "确定执行者"
+              ],
+              [
+                "开始切换",
+                "筛选副本并提升"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "title": "切换与重配置如何完成？",
+        "blocks": [
+          {
+            "kind": "list",
+            "items": [
+              "先过滤不可用或不参与提升的副本，再按优先级、复制 offset 和运行 ID 选择新主。",
+              "对选中副本发出解除复制关系的命令，观察其角色确已变成主节点，而不是只以命令已发送作为完成标志。",
+              "重配其他副本去复制新主，按 parallel-syncs 控制并发；原主恢复后也会被调整为新主的副本。",
+              "发布配置变化，支持 Sentinel 的客户端重新查询主地址，重建数据连接。"
+            ]
+          },
+          {
+            "kind": "note",
+            "text": "切换中的客户端可能遇到超时、连接断开或写失败。重试有副作用的写操作时，需要结合业务幂等，不能把网络异常一律当成命令没有执行。"
+          }
+        ]
+      },
+      {
+        "title": "如何评估这一流程是否可靠？",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "故障恢复时间由检测、授权、提升、副本重配和客户端重连共同构成。应分别监控这些阶段，演练单节点故障与网络分区；同时确认多个 Sentinel 不集中在同一故障域，且 Redis 访问认证和发现配置相互匹配。"
+          }
+        ]
+      }
+    ]
   },
   "framework": {
-    "overall": "",
-    "diagrams": [],
-    "training": "",
-    "explanation": [],
-    "general": ""
+    "overall": "按定时发现、主观下线、客观下线、选举授权、切换重配置与客户端恢复展开。",
+    "diagrams": [
+      {
+        "kind": "chain",
+        "nodes": [
+          {
+            "label": "定时监控",
+            "detail": "PING / INFO / hello"
+          },
+          {
+            "label": "下线判断",
+            "detail": "主观到客观"
+          },
+          {
+            "label": "授权执行",
+            "detail": "纪元内选举"
+          },
+          {
+            "label": "重配恢复",
+            "detail": "新主、其他副本和客户端"
+          }
+        ],
+        "caption": "Sentinel 工作主线"
+      },
+      {
+        "kind": "branch",
+        "nodes": [
+          {
+            "label": "故障确认",
+            "detail": "quorum：是否认为主节点故障"
+          },
+          {
+            "label": "执行授权",
+            "detail": "多数：谁可以执行切换"
+          }
+        ],
+        "root": "两种门槛"
+      }
+    ],
+    "training": "讲流程时给每步一个明确产出，尤其区分“判故障”和“有权切换”。",
+    "explanation": [
+      "ODOWN 后仍需授权选举，不能直接跳到任选副本。",
+      "切换不止发出提升命令，还要观察角色变化、重配其他节点并让客户端恢复连接。"
+    ],
+    "general": "发现监控 → 故障判断 → 选举授权 → 切换恢复"
   },
-  "keywords": [],
+  "keywords": [
+    {
+      "label": "发现监控",
+      "keywords": [
+        "PING",
+        "INFO",
+        "hello"
+      ]
+    },
+    {
+      "label": "故障判断",
+      "keywords": [
+        "SDOWN",
+        "ODOWN",
+        "quorum"
+      ]
+    },
+    {
+      "label": "选举授权",
+      "keywords": [
+        "epoch",
+        "多数",
+        "单次执行者"
+      ]
+    },
+    {
+      "label": "切换恢复",
+      "keywords": [
+        "筛选提升",
+        "重配副本",
+        "客户端重连"
+      ]
+    }
+  ],
   "memory": {
-    "framework": "",
-    "items": [],
+    "framework": "发现监控 → 故障判断 → 选举授权 → 切换恢复。",
+    "items": [
+      [
+        "监控",
+        "PING 探活、INFO 取角色和复制关系、hello 发现 Sentinel 与配置。"
+      ],
+      [
+        "判断",
+        "单个视角 SDOWN；主节点达到 quorum 后 ODOWN。"
+      ],
+      [
+        "执行者",
+        "在故障转移 epoch 内获取多数等授权，确定本轮切换的 Sentinel。"
+      ],
+      [
+        "恢复",
+        "挑副本、提升、确认角色、重配其他副本，客户端发现新主并重连。"
+      ]
+    ],
     "followups": [],
-    "mnemonic": "",
-    "related": ""
+    "mnemonic": "探活判下线，授权再切换；提升需确认，客户端重连。",
+    "related": "第 22 题讲执行者如何选，第 23 题讲新主副本如何挑选。"
   },
   "recall": {
-    "prompt": "",
-    "checks": []
+    "prompt": "Sentinel 如何从监控节点走到故障转移？主观和客观下线有何区别？切换后客户端怎么恢复？",
+    "checks": [
+      "区分 PING、INFO、hello 用途",
+      "解释 SDOWN 与 ODOWN",
+      "区分 quorum 和执行授权",
+      "说明 Sentinel 执行者与 Redis 新主不同",
+      "按顺序讲提升、确认和重配",
+      "说明原主恢复后的角色",
+      "考虑客户端重连与幂等重试"
+    ]
   }
 }

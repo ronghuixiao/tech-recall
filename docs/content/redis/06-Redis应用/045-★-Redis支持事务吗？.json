@@ -1,37 +1,264 @@
 {
-  "status": "pending",
+  "status": "ready",
   "starred": true,
   "meta": {
     "id": "redis-045",
     "number": 45,
     "chapter": "Redis 应用",
     "title": "Redis支持事务吗？",
-    "type": "",
-    "method": "",
-    "source": "《面渣逆袭 Redis 篇 V2.0》第 174 页",
-    "mnemonic": ""
+    "type": "原理流程题 + ACID 辨析题",
+    "method": "先讲 MULTI / EXEC 的排队执行，再区分错误阶段与 WATCH 冲突，最后逐项解释 ACID 和脚本边界。",
+    "source": "《面渣逆袭 Redis 篇 V2.0》第 174–183 页",
+    "mnemonic": "先排再执行，冲突先取消；运行错不退，持久另看盘。"
   },
   "understanding": {
-    "method": "",
-    "sections": []
+    "method": "原理流程题 + ACID 辨析题。先讲 MULTI / EXEC 的排队执行，再区分错误阶段与 WATCH 冲突，最后逐项解释 ACID 和脚本边界。",
+    "sections": [
+      {
+        "title": "Redis 支持什么样的事务？",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "Redis 可以把一组命令放入事务队列，在 EXEC 时依次执行，执行期间其他客户端命令不会插入这组操作中。MULTI 开始排队，命令正常入队返回 QUEUED，EXEC 执行并返回逐条结果，DISCARD 则在执行前取消队列。"
+          },
+          {
+            "kind": "code",
+            "lang": "redis",
+            "text": "MULTI\nSET count 1\nINCR count\nEXEC"
+          },
+          {
+            "kind": "p",
+            "text": "QUEUED 只表示已排队，并不代表该命令业务执行成功。事务本身不提供像 SQL 那样根据中间返回值进行客户端分支判断的机会。"
+          }
+        ]
+      },
+      {
+        "title": "入队错误与执行错误有什么区别？",
+        "blocks": [
+          {
+            "kind": "table",
+            "headers": [
+              "情况",
+              "结果"
+            ],
+            "rows": [
+              [
+                "入队阶段语法、未知命令等错误",
+                "现代 Redis 通常标记事务异常，EXEC 拒绝执行队列"
+              ],
+              [
+                "EXEC 期间类型等运行错误",
+                "该条返回错误，其他命令继续，已执行修改不回滚"
+              ],
+              [
+                "DISCARD",
+                "丢弃尚未执行队列，不是撤销已经执行的事务"
+              ]
+            ]
+          },
+          {
+            "kind": "code",
+            "lang": "redis（观察运行时错误，示例数据可丢）",
+            "text": "SET sample text\nMULTI\nINCR sample\nSET other ok\nEXEC"
+          },
+          {
+            "kind": "p",
+            "text": "例子中 INCR 对非数字字符串失败，但 SET other 仍能执行。应用必须检查 EXEC 返回数组，不能只看 EXEC 调用没有抛连接异常。"
+          }
+        ]
+      },
+      {
+        "title": "WATCH 如何实现乐观并发控制？",
+        "blocks": [
+          {
+            "kind": "code",
+            "lang": "redis（同一连接，示意）",
+            "text": "WATCH stock\nGET stock\nMULTI\nDECR stock\nEXEC"
+          },
+          {
+            "kind": "p",
+            "text": "WATCH 放在读取和 MULTI 之前。监视键在 EXEC 前被修改，事务执行会被取消，客户端应根据空结果重新读取并有界重试。监视期间过期、淘汰等修改的行为需要考虑版本；不能把 WATCH 认为是阻止别人修改数据的互斥锁。"
+          }
+        ]
+      },
+      {
+        "title": "为什么不提供自动回滚？",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "Redis 事务强调简单的顺序执行和低额外开销，没有为每项修改维护完整撤销日志。运行中错误不会自动逆转先前修改，因此应用应预先验证数据类型、参数和业务条件，并为跨系统变化设计补偿或使用更合适的事务存储。"
+          }
+        ]
+      },
+      {
+        "title": "ACID 分别如何理解？",
+        "blocks": [
+          {
+            "kind": "table",
+            "headers": [
+              "属性",
+              "Redis 中的实际含义"
+            ],
+            "rows": [
+              [
+                "原子性 A",
+                "执行不交错，但不等于运行失败时全部撤销"
+              ],
+              [
+                "一致性 C",
+                "业务约束需要正确命令和校验，事务不会自动补齐余额等规则"
+              ],
+              [
+                "隔离性 I",
+                "EXEC 中命令连续执行；不提供 SQL 隔离级别或任意快照事务"
+              ],
+              [
+                "持久性 D",
+                "取决于 AOF / RDB、同步和故障条件，不因 EXEC 自动永久落盘"
+              ]
+            ]
+          },
+          {
+            "kind": "p",
+            "text": "因此既不要简单说“Redis 完全没有原子性”，也不要借“不被打断”宣称具备关系数据库式全部 ACID。要明确谈的是隔离执行还是失败回滚语义。"
+          }
+        ]
+      },
+      {
+        "title": "Lua 能改进什么，不能承诺什么？",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "Lua 能把读、条件判断和更新放在服务端一次原子执行，减少 WATCH 冲突重试和网络往返。但脚本运行出错也不自动回滚之前的写入。先校验再写入、减少可能失败的操作，有助于控制风险；不能把脚本等同于通用的全有或全无事务。Cluster 中事务及脚本涉及的键通常还要同槽。"
+          }
+        ]
+      }
+    ]
   },
   "framework": {
-    "overall": "",
-    "diagrams": [],
-    "training": "",
-    "explanation": [],
-    "general": ""
+    "overall": "先讲 MULTI / EXEC 的排队执行，再区分错误阶段与 WATCH 冲突，最后逐项解释 ACID 和脚本边界。",
+    "diagrams": [
+      {
+        "kind": "chain",
+        "nodes": [
+          {
+            "label": "WATCH 可选",
+            "detail": ""
+          },
+          {
+            "label": "读取并校验",
+            "detail": ""
+          },
+          {
+            "label": "MULTI 入队",
+            "detail": ""
+          },
+          {
+            "label": "EXEC 检查并执行",
+            "detail": ""
+          }
+        ],
+        "caption": "事务生命周期"
+      },
+      {
+        "kind": "branch",
+        "nodes": [
+          {
+            "label": "入队异常",
+            "detail": "队列整体拒绝执行"
+          },
+          {
+            "label": "WATCH 冲突",
+            "detail": "不执行，重新读取"
+          },
+          {
+            "label": "运行错误",
+            "detail": "逐条结果，其他命令可能成功"
+          }
+        ],
+        "root": "执行结果必须区分"
+      }
+    ],
+    "training": "把“不交错”和“出错回滚”作为两种不同保证分别解释。",
+    "explanation": [
+      "错误要按入队与执行分阶段，不能说所有错误都只是继续执行。",
+      "Lua 的价值是服务端条件逻辑，不能用它来承诺 Redis 没有提供的自动回滚。"
+    ],
+    "general": "基本流程 → 错误分支 → 乐观控制 → ACID 边界"
   },
-  "keywords": [],
+  "keywords": [
+    {
+      "label": "基本流程",
+      "keywords": [
+        "MULTI",
+        "QUEUED",
+        "EXEC / DISCARD"
+      ]
+    },
+    {
+      "label": "错误分支",
+      "keywords": [
+        "入队拒绝",
+        "运行错误不回滚"
+      ]
+    },
+    {
+      "label": "乐观控制",
+      "keywords": [
+        "WATCH",
+        "冲突取消",
+        "有界重试"
+      ]
+    },
+    {
+      "label": "ACID 边界",
+      "keywords": [
+        "不交错",
+        "业务校验",
+        "持久性另看"
+      ]
+    }
+  ],
   "memory": {
-    "framework": "",
-    "items": [],
+    "framework": "基本流程 → 错误分支 → 乐观控制 → ACID 边界。",
+    "items": [
+      [
+        "流程",
+        "MULTI 入队，EXEC 连续执行并返回逐条结果，DISCARD 仅取消未执行队列。"
+      ],
+      [
+        "错误",
+        "入队错误可让 EXEC 整体拒绝；运行错误不撤销前面修改，也不阻止其他项。"
+      ],
+      [
+        "WATCH",
+        "乐观监视，发生修改则取消，客户端有界重读重试。"
+      ],
+      [
+        "ACID",
+        "有执行不交错保证，无通用失败回滚；业务约束自验，持久性看同步配置。"
+      ],
+      [
+        "Lua",
+        "支持读判断写一次执行，但运行错误同样不自动回滚，同槽要求仍在。"
+      ]
+    ],
     "followups": [],
-    "mnemonic": "",
-    "related": ""
+    "mnemonic": "先排再执行，冲突先取消；运行错不退，持久另看盘。",
+    "related": "第 46 题展开 Lua，第 47 题区分 Pipeline，第 10–14 题决定持久性边界。"
   },
   "recall": {
-    "prompt": "",
-    "checks": []
+    "prompt": "Redis 事务原理是什么？WATCH、DISCARD 怎么用？入队和运行错误有何不同，ACID 与 Lua 改进应如何理解？",
+    "checks": [
+      "解释 MULTI、QUEUED、EXEC、DISCARD",
+      "说明 QUEUED 不是业务成功",
+      "区分入队错误和运行错误",
+      "指出 DISCARD 不是回滚",
+      "说明 WATCH 顺序、冲突和重试",
+      "区分不交错与全部撤销",
+      "逐项说明 ACID 的能力边界",
+      "说明持久性取决于落盘机制",
+      "说明 Lua 仍无自动回滚和 Cluster 同槽限制"
+    ]
   }
 }

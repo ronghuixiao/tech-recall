@@ -1,37 +1,220 @@
 {
-  "status": "pending",
+  "status": "ready",
   "starred": false,
   "meta": {
     "id": "redis-020",
     "number": 20,
     "chapter": "高可用",
     "title": "Redis哨兵机制了解吗？",
-    "type": "",
-    "method": "",
-    "source": "《面渣逆袭 Redis 篇 V2.0》第 88 页",
-    "mnemonic": ""
+    "type": "定义题 + 分类列举题",
+    "method": "先定位 Sentinel 解决的问题，再按监控、通知、故障转移和服务发现分类，最后补充部署与能力边界。",
+    "source": "《面渣逆袭 Redis 篇 V2.0》第 88–89 页",
+    "mnemonic": "监控通知、选主切换、地址发现；三哨独立，多数授权。"
   },
   "understanding": {
-    "method": "",
-    "sections": []
+    "method": "定义题 + 分类列举题。先定位 Sentinel 解决的问题，再按监控、通知、故障转移和服务发现分类，最后补充部署与能力边界。",
+    "sections": [
+      {
+        "title": "Sentinel 在 Redis 架构中做什么？",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "Sentinel 是用于非分片 Redis 主从架构的高可用组件。它观察主从实例的状态，在主节点故障时组织提升副本、调整其他副本的复制目标，并提供当前主节点的位置。它管理的是故障转移，不存储业务键值数据，也不是客户端访问数据时必须经过的代理。"
+          }
+        ]
+      },
+      {
+        "title": "四项核心能力",
+        "blocks": [
+          {
+            "kind": "table",
+            "headers": [
+              "能力",
+              "具体作用"
+            ],
+            "rows": [
+              [
+                "监控",
+                "探测主节点、从节点以及其他 Sentinel 的状态"
+              ],
+              [
+                "通知",
+                "通过事件或接口告知故障与配置变化"
+              ],
+              [
+                "自动故障转移",
+                "协调提升副本、重配复制关系"
+              ],
+              [
+                "配置提供者",
+                "客户端通过 Sentinel 查询当前主节点地址"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "title": "一个基本部署怎么配置？",
+        "blocks": [
+          {
+            "kind": "code",
+            "lang": "sentinel.conf（每个 Sentinel 单独配置）",
+            "text": "port 26379\nsentinel monitor mymaster 192.168.1.10 6379 2\nsentinel down-after-milliseconds mymaster 5000\nsentinel failover-timeout mymaster 60000\nsentinel parallel-syncs mymaster 1"
+          },
+          {
+            "kind": "p",
+            "text": "monitor 指明监控的主节点和客观下线判断所需的 quorum；down-after 控制不可达持续多久才主观判故障；failover-timeout 参与故障转移超时和重试控制；parallel-syncs 控制新主产生后同时重新同步的副本数量。参数值是演示值，要按网络和恢复目标调整。"
+          }
+        ]
+      },
+      {
+        "title": "为什么通常部署至少三个 Sentinel？",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "多个 Sentinel 通过不同观察视角减少单点判断，并通过多数授权决定谁能执行切换。三个 Sentinel 分布在独立故障域，可以容忍其中一个不可用时仍形成多数。只在同一台机器起三个进程，无法抵御机器整体失效。"
+          },
+          {
+            "kind": "note",
+            "text": "quorum 用于客观下线判断；执行故障转移还需要 Sentinel 多数授权。即使 quorum 配得很小，也不能绕过多数授权这一条件。"
+          }
+        ]
+      },
+      {
+        "title": "Sentinel 不解决哪些问题？",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "Sentinel 不提供数据分片和写入水平扩展，也不能抹去异步复制的丢写窗口。客户端需要支持 Sentinel 服务发现和重连，否则原主故障后仍可能使用旧连接。可靠部署还需要保护 Sentinel 与 Redis 的访问、配置认证，并持续验证故障切换。"
+          }
+        ]
+      }
+    ]
   },
   "framework": {
-    "overall": "",
-    "diagrams": [],
-    "training": "",
-    "explanation": [],
-    "general": ""
+    "overall": "先定位 Sentinel 解决的问题，再按监控、通知、故障转移和服务发现分类，最后补充部署与能力边界。",
+    "diagrams": [
+      {
+        "kind": "branch",
+        "nodes": [
+          {
+            "label": "监控",
+            "detail": "发现实例不可达"
+          },
+          {
+            "label": "通知",
+            "detail": "发布状态变化"
+          },
+          {
+            "label": "切换",
+            "detail": "提升与重配副本"
+          },
+          {
+            "label": "发现",
+            "detail": "提供当前主地址"
+          }
+        ],
+        "root": "Sentinel 的四项能力"
+      },
+      {
+        "kind": "chain",
+        "nodes": [
+          {
+            "label": "检测故障",
+            "detail": ""
+          },
+          {
+            "label": "协调切换",
+            "detail": ""
+          },
+          {
+            "label": "提升副本",
+            "detail": ""
+          },
+          {
+            "label": "客户端重新发现",
+            "detail": ""
+          }
+        ],
+        "caption": "从故障到恢复访问"
+      }
+    ],
+    "training": "先明确 Sentinel 是控制与发现组件，再逐项讲它如何支撑高可用。",
+    "explanation": [
+      "功能分类时保持相同粒度，不把选举细节放在定义之前。",
+      "结尾主动区分 Sentinel 与 Cluster 的分片能力，避免把高可用等同于横向扩容。"
+    ],
+    "general": "定位 → 能力 → 配置 → 部署边界"
   },
-  "keywords": [],
+  "keywords": [
+    {
+      "label": "定位",
+      "keywords": [
+        "非分片高可用",
+        "管理组件",
+        "非数据代理"
+      ]
+    },
+    {
+      "label": "能力",
+      "keywords": [
+        "监控",
+        "通知",
+        "切换",
+        "服务发现"
+      ]
+    },
+    {
+      "label": "配置",
+      "keywords": [
+        "monitor quorum",
+        "down-after",
+        "parallel-syncs"
+      ]
+    },
+    {
+      "label": "部署边界",
+      "keywords": [
+        "三个独立故障域",
+        "多数授权",
+        "客户端重连"
+      ]
+    }
+  ],
   "memory": {
-    "framework": "",
-    "items": [],
+    "framework": "定位 → 能力 → 配置 → 部署边界。",
+    "items": [
+      [
+        "定位",
+        "非分片主从的高可用组件，不保存业务数据、不代理读写。"
+      ],
+      [
+        "能力",
+        "监控、通知、自动故障转移、向客户端提供主节点位置。"
+      ],
+      [
+        "配置",
+        "monitor 设置主节点与 quorum，down-after 判主观故障，parallel-syncs 限制重同步并发。"
+      ],
+      [
+        "部署",
+        "通常至少三个独立故障域的 Sentinel；切换需要多数授权和客户端重连支持。"
+      ]
+    ],
     "followups": [],
-    "mnemonic": "",
-    "related": ""
+    "mnemonic": "监控通知、选主切换、地址发现；三哨独立，多数授权。",
+    "related": "第 21 题解释工作流程，第 22、23 题分别展开执行者选举与副本筛选。"
   },
   "recall": {
-    "prompt": "",
-    "checks": []
+    "prompt": "Sentinel 有什么作用？如何部署和配置？它是数据代理吗，能解决数据分片或绝对零丢失吗？",
+    "checks": [
+      "明确 Sentinel 的适用架构和角色",
+      "说出四项能力",
+      "解释主要配置含义",
+      "说明至少三个独立故障域的原因",
+      "区分 quorum 与多数授权",
+      "说明客户端发现新主和重连",
+      "区分故障切换、分片与持久性"
+    ]
   }
 }

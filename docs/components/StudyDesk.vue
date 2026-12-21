@@ -3,6 +3,7 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { questions as basicQuestions } from '../data/questions.js'
 import { detailedAnswers as basicAnswers } from '../data/detailedAnswers.js'
 import RichAnswer from './RichAnswer.vue'
+import { memories } from '../data/memories.js'
 import { frameworks as basicFrameworks } from '../data/frameworks.js'
 import { persistenceQuestions, persistenceAnswers, persistenceFrameworks } from '../data/persistence.js'
 import AnswerFramework from './AnswerFramework.vue'
@@ -25,6 +26,7 @@ const reveal = ref(false), saved = ref({}), hydrated = ref(false), warning = ref
 const key = 'tech-recall-v1-progress'
 const q = computed(()=>questions[index.value])
 const rich = computed(()=>detailedAnswers[q.value.number])
+const memory = computed(()=>memories[q.value.number])
 const current = computed(()=>saved.value[q.value.id] || {draft:'',status:'',checks:[]})
 const entries = computed(()=>questions.filter(x=>[x.title,x.type,x.number,...x.branches.flatMap(b=>[b.label,...b.keywords])].join(' ').toLowerCase().includes(search.value.trim().toLowerCase())))
 const chapters = computed(()=>chapterPlan.map(c=>({...c,items:entries.value.filter(x=>x.chapter===c.name),loaded:questions.filter(x=>x.chapter===c.name).length})).filter(c=>c.items.length>0))
@@ -100,16 +102,29 @@ function gotoStage(delta){const next=stage.value+delta;if(next>=1&&next<=5)selec
             </template>
           </template>
           <template v-else-if="stage===3">
-            <p class="stage-description">从根节点回忆回答框架，再通过分支关键词联想到细节。</p>
             <KnowledgeTree :title="q.title" :branches="q.branches"/>
           </template>
           <template v-else-if="stage===4">
-            <p class="stage-description">只背框架与关键词，尝试自己组织句子。</p>
-            <div class="mnemonic"><span>记忆主线</span><strong>{{q.mnemonic}}</strong></div>
-            <div class="memory-list"><div v-for="b in q.branches" :key="b.label"><h3>{{b.label}}</h3><p>{{b.keywords.join(' · ')}}</p></div></div>
+            <div v-if="memory" class="final-memory">
+              <p class="memory-mainline"><strong>{{memory.framework}}</strong></p>
+              <ul class="memory-points">
+                <li v-for="([label, detail]) in memory.items" :key="label"><strong>{{label}}：</strong>{{detail}}</li>
+              </ul>
+              <template v-if="memory.followups?.length">
+                <h3>重点追问：</h3>
+                <ul class="memory-points">
+                  <li v-for="([label, detail]) in memory.followups" :key="label"><strong>{{label}}：</strong>{{detail}}</li>
+                </ul>
+              </template>
+              <p v-if="memory.mnemonic" class="memory-phrase"><strong>记忆口诀：{{memory.mnemonic}}</strong></p>
+              <div v-if="memory.related" class="memory-related"><h3>知识关联</h3><p>{{memory.related}}</p></div>
+            </div>
+            <template v-else>
+              <div class="mnemonic"><strong>{{q.mnemonic}}</strong></div>
+              <div class="memory-list"><div v-for="b in q.branches" :key="b.label"><h3>{{b.label}}</h3><p>{{b.keywords.join(' · ')}}</p></div></div>
+            </template>
           </template>
           <template v-else>
-            <p class="stage-description">先独立回答，完成后再展开参考关键词进行自查。也可以只在心中默述。</p>
             <div class="recall-prompt"><span>模拟面试</span><strong>{{q.recall}}</strong></div>
             <label class="answer-label" for="draft">我的回答 <span>本地自动保存</span></label>
             <textarea id="draft" v-model="draft" placeholder="在这里用自己的语言组织回答……" rows="7"></textarea>
@@ -134,4 +149,15 @@ function gotoStage(delta){const next=stage.value+delta;if(next>=1&&next<=5)selec
 .chapter-toggle:hover{color:var(--green)}
 .chapter-chevron{font-size:15px;display:inline-block;width:12px;color:#6c8677}
 .chapter-items{gap:4px}
+/* 按博客的最终记忆格式阅读，避免将每个关键词拆成重复的卡片。 */
+.final-memory{margin-top:17px;font-size:15px;line-height:1.85;color:#41514a;overflow-wrap:anywhere}
+.final-memory .memory-mainline{font-size:17px;line-height:1.7;color:var(--green);margin:0 0 20px}
+.final-memory .memory-points{display:grid;gap:12px;padding-left:1.5em;margin:0 0 22px;list-style:disc}
+.final-memory .memory-points li{padding-left:2px;display:list-item}
+.final-memory strong{font-weight:700;color:#28463a}
+.final-memory h3{font-size:15px;line-height:1.7;margin:0 0 10px;color:#28463a}
+.final-memory .memory-phrase{margin:0 0 20px}
+.final-memory .memory-related{border-top:1px solid var(--border);padding-top:16px;margin-top:18px}
+.final-memory .memory-related p{margin:0}
+@media(max-width:720px){.final-memory{font-size:14px}.final-memory .memory-mainline{font-size:16px}.final-memory .memory-points{gap:10px}}
 </style>
